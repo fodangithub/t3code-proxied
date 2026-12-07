@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
+  <a href="https://github.com/fodangithub/t3code-proxied">
+    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code Proxied logo" />
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">T3 Code Proxied</h1>
 
-<p align="center">The open-source control plane for coding agents.</p>
+<p align="center">An unofficial fork of T3 Code with built-in global proxy support.</p>
 
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·
@@ -26,6 +26,12 @@
 T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+
+## What is added to original T3 Code
+
+- **Global proxy support for everything.** Configure `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` once under **Settings → Maintenance** to proxy T3 updates, provider probes, provider sessions, VCS CLIs, and terminal shells.
+- **Command escape patterns.** Add glob patterns (such as `git commit *` or `gh`) to skip proxy injection for matching commands while keeping their host environment intact.
+- **NOTHING ELSE IS CHANGED.**
 
 ## What you get
 

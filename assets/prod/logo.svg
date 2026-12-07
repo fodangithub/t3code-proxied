@@ -1,4 +1,83 @@
-<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M0 10C0 4.47715 4.47715 0 10 0H118C123.523 0 128 4.47715 128 10V118C128 123.523 123.523 128 118 128H10C4.47715 128 0 123.523 0 118V10Z" fill="black"/>
-<path d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#242529" />
+      <stop offset="14%" stop-color="#0c0d0f" />
+      <stop offset="88%" stop-color="#050506" />
+      <stop offset="100%" stop-color="#191a1d" />
+    </linearGradient>
+
+    <linearGradient id="rim1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.22" />
+    </linearGradient>
+
+    <linearGradient id="metal1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#ebedf0" />
+      <stop offset="100%" stop-color="#b8bcc4" />
+    </linearGradient>
+
+    
+    <radialGradient id="badgeBg" cx="38%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#30333b" />
+      <stop offset="65%" stop-color="#181a1f" />
+      <stop offset="100%" stop-color="#0d0e11" />
+    </radialGradient>
+
+    <linearGradient id="badgeStroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.6" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.32" />
+    </linearGradient>
+
+    
+    <linearGradient id="arrowMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="48%" stop-color="#e4e7ec" />
+      <stop offset="100%" stop-color="#9ea4b0" />
+    </linearGradient>
+
+    <filter id="shadow1" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000000" flood-opacity="0.75" />
+    </filter>
+
+    <filter id="arrowShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.85" />
+    </filter>
+  </defs>
+
+  
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg1)" />
+  <rect x="9.5" y="9.5" width="493" height="493" rx="110.5" fill="none" stroke="url(#rim1)" stroke-width="3" />
+
+  
+  <g fill="url(#metal1)" stroke="#9ea3ac" stroke-width="1.2" stroke-linejoin="round" filter="url(#shadow1)">
+    <path d="M 52 138 H 254 V 184 H 178 V 370 H 126 V 184 H 52 Z" />
+    <path d="M 272 138 H 436 V 178 L 364 238 C 410 243 442 270 442 310 C 442 354 404 378 348 378 C 310 378 280 366 258 348 L 282 311 C 300 326 322 334 346 334 C 374 334 391 321 391 303 C 391 284 373 273 341 273 H 320 V 238 L 378 184 H 272 Z" />
+  </g>
+
+  
+  <g transform="translate(414, 414)">
+    
+    <circle cx="0" cy="0" r="64" fill="#070709" />
+    
+    <circle cx="0" cy="0" r="54" fill="url(#badgeBg)" stroke="url(#badgeStroke)" stroke-width="2.5" filter="url(#shadow1)" />
+    
+    <circle cx="0" cy="0" r="46" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1.2" />
+
+    
+    <g filter="url(#arrowShadow)">
+      <path d="M -26 26
+               C -26 -2, -8 -20, 12 -22
+               L 6 -34
+               L 36 -11
+               L 6 12
+               L 12 0
+               C -4 0, -14 8, -26 26 Z" fill="url(#arrowMetal)" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1" stroke-linejoin="round" />
+      
+      <path d="M -21 17 C -19 -3, -4 -16, 13 -18 L 10 -26 L 30 -11" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+  </g>
 </svg>
