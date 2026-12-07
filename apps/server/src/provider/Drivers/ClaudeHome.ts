@@ -10,6 +10,7 @@ import {
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { copyExplicitProxyOverrides } from "@t3tools/shared/proxy";
 
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
@@ -42,11 +43,11 @@ export const makeClaudeEnvironment = Effect.fn("makeClaudeEnvironment")(function
   const homePath = config.homePath.trim();
   if (homePath.length === 0) return resolvedBaseEnv;
   const resolvedHomePath = yield* resolveClaudeHomePath(config);
-  return {
+  return copyExplicitProxyOverrides(resolvedBaseEnv, {
     ...resolvedBaseEnv,
     // Changing HOME hides macOS Keychain credentials; use CLAUDE_CONFIG_DIR to keep login access.
     CLAUDE_CONFIG_DIR: resolvedHomePath,
-  };
+  });
 });
 
 // A Claude Code session that launched T3 exports these. A claude spawned with them acts as part of
@@ -91,7 +92,10 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   const settingsEntrypoint = (yield* readClaudeSettingsEnv(config, undefined, environment))
     .CLAUDE_CODE_ENTRYPOINT;
   return settingsEntrypoint
-    ? { ...environment, CLAUDE_CODE_ENTRYPOINT: settingsEntrypoint }
+    ? copyExplicitProxyOverrides(environment, {
+        ...environment,
+        CLAUDE_CODE_ENTRYPOINT: settingsEntrypoint,
+      })
     : environment;
 });
 

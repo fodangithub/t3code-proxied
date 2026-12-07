@@ -195,6 +195,7 @@ export function redactServerSettingsForClient(
   return redactMcpServerSecrets({
     ...shaped,
     observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
+    proxy: mapProxyUrls(shaped.proxy, redactConfiguredUrl),
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
     // Older clients decode only "cliproxy" sources and reject the whole settings payload otherwise.
     usageLimitSources: client.httpUsageLimitSources
@@ -216,6 +217,15 @@ const mapObservabilityUrls = (
   otlpLogsUrl: f(observability.otlpLogsUrl, "otlpLogsUrl"),
 });
 
+const mapProxyUrls = (
+  proxy: ServerSettings["proxy"],
+  f: (url: string, key: "httpProxy" | "httpsProxy") => string,
+): ServerSettings["proxy"] => ({
+  ...proxy,
+  httpProxy: f(proxy.httpProxy, "httpProxy"),
+  httpsProxy: f(proxy.httpsProxy, "httpsProxy"),
+});
+
 /** A client shown a saved OTLP URL redacted can send that form back; it keeps the saved URL. */
 function withEchoedObservabilityUrls(
   current: ServerSettings,
@@ -225,6 +235,17 @@ function withEchoedObservabilityUrls(
     ...next,
     observability: mapObservabilityUrls(next.observability, (url, key) => {
       const saved = current.observability[key];
+      return url !== saved && url === redactConfiguredUrl(saved) ? saved : url;
+    }),
+  };
+}
+
+/** A client shown a saved proxy URL with credentials redacted keeps the saved URL when echoing it back. */
+function withEchoedProxyUrls(current: ServerSettings, next: ServerSettings): ServerSettings {
+  return {
+    ...next,
+    proxy: mapProxyUrls(next.proxy, (url, key) => {
+      const saved = current.proxy[key];
       return url !== saved && url === redactConfiguredUrl(saved) ? saved : url;
     }),
   };
@@ -1506,9 +1527,12 @@ const make = Effect.gen(function* () {
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withoutRedirectedSecrets(
           current,
-          withEchoedObservabilityUrls(
+          withEchoedProxyUrls(
             current,
-            withEchoedSecretReferences(current, yield* update(current)),
+            withEchoedObservabilityUrls(
+              current,
+              withEchoedSecretReferences(current, yield* update(current)),
+            ),
           ),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.

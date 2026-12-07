@@ -13750,5 +13750,45 @@
   "15cf1e5f6faf65ee": "Aucune voix ne correspond.",
   "2a2fa55f8a6965af": "Objectif",
   "a49ef781dc54ea85": "Copier l’objectif",
-  "8a4854e7c82b6069": "Affiche l’objectif et l’utilisation"
+  "8a4854e7c82b6069": "Affiche l’objectif et l’utilisation",
+  "c27287920a7628e6": ["Connecté · ", ["ms"], " ms"],
+  "f7ae85c44491ec3b": "Authentification requise",
+  "a93110dedc086b1c": ["Refusé · HTTP ", ["status"]],
+  "1471c1a627424816": "Délai dépassé",
+  "fffe0d13022b6338": "URL invalide",
+  "5bdb146aacebe086": "Proxy",
+  "8a54e79875175ff1": "Paramètre à l’échelle de l’environnement. Sélectionnez Tous les projets et un environnement pour configurer le proxy.",
+  "61c9bcdce21b3dbc": "Les paramètres de proxy s’appliquent par environnement. Sélectionnez un environnement pour le configurer.",
+  "0c947b423a3aa857": "Impossible de vérifier le proxy.",
+  "fd4d084f5bc12755": "Saisissez une URL http:// ou https:// valide pour HTTP_PROXY, ou laissez le champ vide.",
+  "cb2f40eb0327ebc4": "Saisissez une URL http:// ou https:// valide pour HTTPS_PROXY, ou laissez le champ vide.",
+  "5f6fbc1f2ce18c04": "NO_PROXY doit contenir 4 096 caractères maximum.",
+  "83d7ade53bd267e2": "Le filtre de commandes prend en charge jusqu’à 200 motifs de 256 caractères maximum chacun.",
+  "9bd836962df8fce4": "Enregistré.",
+  "bdcf4d5b64fa64e1": "Impossible d’enregistrer les paramètres de proxy.",
+  "c400dbfe8503a151": [
+    "Cette connexion peut afficher les paramètres de proxy de ",
+    ["environment"],
+    ", mais n’a pas l’autorisation de les modifier ou de les tester."
+  ],
+  "efea54d7d079b7fe": "Activer le proxy global",
+  "b6a625b0474c2c9f": "Applique les variables de proxy aux CLI de fournisseurs et aux requêtes HTTP du serveur.",
+  "3332936ef1658868": "Hôtes séparés par des virgules à contourner. Les adresses de bouclage sont toujours contournées pour les requêtes HTTP propres à T3.",
+  "20bf999ed1d29a2f": "Filtre de commandes",
+  "dc5ae09720b021e1": "Un motif glob par ligne. Les commandes correspondantes ignorent l’injection du proxy global.",
+  "4bd6d5c945dae995": "Tester",
+  "8da2cb2319c96a81": "Annuler",
+  "e85ab5c927f959bd": "Paramètre à l’échelle de l’environnement. Sélectionnez Tous les projets et un environnement pour configurer le proxy.",
+  "fa6ec39168ca9f66": "Les paramètres de proxy s’appliquent par environnement. Sélectionnez un environnement pour le configurer.",
+  "7c83d441cbaf8b66": [
+    "Cette connexion peut afficher les paramètres de proxy de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", mais n’a pas l’autorisation de les modifier ou de les tester."
+  ],
+  "def7ec190dc9729c": "Hôtes séparés par des virgules à contourner. Les adresses de bouclage sont toujours contournées pour les requêtes HTTP propres à T3.",
+  "3475fc08c02187bd": "Filtre de commandes",
+  "3064aa0740374582": "Un motif glob par ligne. Les commandes correspondantes ignorent l’injection du proxy global."
 }

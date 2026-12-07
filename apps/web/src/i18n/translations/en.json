@@ -22740,5 +22740,71 @@
   "15cf1e5f6faf65ee": "No voice matches.",
   "466fedece1f482ae": "Model",
   "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
-  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
+  "d9dc963a8cb7b62f": [
+    "Global proxy defaults (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") apply to this provider automatically. Add a variable below to override it, or set an empty value to disable it for this provider."
+  ],
+  "36b1e26de9daeadf": "Proxy authentication required",
+  "7d4ea0320fdd5223": "Enter a valid http:// or https:// proxy URL",
+  "5bdb146aacebe086": "Proxy",
+  "5bf92e7574b1cfa2": "Choose one environment to configure its global proxy settings.",
+  "d480a26d63419255": ["Some proxy settings are managed by ", ["organization"], "."],
+  "aa794b886ba6a782": "Global proxy",
+  "6d030a632434d2bb": "Route T3 updates, provider probes, terminals, VCS CLIs, and provider sessions through HTTP/HTTPS proxy defaults. Per-provider environment variables override these values.",
+  "efea54d7d079b7fe": "Enable global proxy",
+  "fc41d0e75553fe4e": "Saved. Applies immediately to T3 network requests and new processes.",
+  "136e0cea1a750af0": [
+    "This connection lacks permission to manage proxy settings on ",
+    ["environment"],
+    "."
+  ],
+  "f7481978cfcd2031": "This connection lacks permission to manage proxy settings on the selected environment.",
+  "4b3928b86c8100f5": [
+    "Comma-separated hosts that bypass the proxy. Loopback addresses (",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "localhost"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "127.0.0.1"
+    },
+    ", ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "::1"
+    },
+    ") are always bypassed for T3's own HTTP requests."
+  ],
+  "0cc7d77885082a31": "Command filter (bypass proxy injection)",
+  "9d6b22a04ff27cae": [
+    "One glob pattern per line. T3-spawned commands matching any pattern (such as",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "git commit *"
+    },
+    " or",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "gh"
+    },
+    ") skip global proxy injection and keep their host environment."
+  ],
+  "02c4b40b06c4b51a": "http_proxy https_proxy no_proxy network proxy server environment variables providers updates",
+  "89ce33597d26414d": "Proxy command filter",
+  "848180793f4279cb": "bypass exclude git commit gh cli shell proxy filter glob"
 }

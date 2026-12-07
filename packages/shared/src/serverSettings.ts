@@ -1,6 +1,7 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
+  DEFAULT_PROXY_SETTINGS,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
@@ -19,6 +20,7 @@ import {
   ProjectSettingsOverrides,
   ProviderDriverKind,
   ProviderInstanceId,
+  type ProxySettings,
   type ServerProvider,
   ServerSettings,
   type ServerSettingsPatch,
@@ -44,6 +46,11 @@ const ServerObservabilitySettingsJson = fromLenientJson(
 const decodeServerObservabilitySettingsJson = Schema.decodeUnknownOption(
   ServerObservabilitySettingsJson,
 );
+
+const ServerProxySettingsJson = fromLenientJson(
+  Schema.Struct({ proxy: ServerSettings.fields.proxy }),
+);
+const decodeServerProxySettingsJson = Schema.decodeUnknownOption(ServerProxySettingsJson);
 
 export function isModelSelectionProviderEnabled(
   settings: ServerSettings,
@@ -210,6 +217,11 @@ export function parsePersistedServerObservabilitySettings(
     return extractPersistedServerObservabilitySettings(decoded.value);
   }
   return { otlpTracesUrl: undefined, otlpMetricsUrl: undefined, otlpLogsUrl: undefined };
+}
+
+export function parsePersistedServerProxySettings(raw: string): ProxySettings {
+  const decoded = decodeServerProxySettingsJson(raw);
+  return Option.isSome(decoded) ? decoded.value.proxy : DEFAULT_PROXY_SETTINGS;
 }
 
 function shouldReplaceTextGenerationModelSelection(

@@ -13743,5 +13743,45 @@
   "15cf1e5f6faf65ee": "Keine Stimme passt.",
   "2a2fa55f8a6965af": "Zielvorgabe",
   "a49ef781dc54ea85": "Ziel kopieren",
-  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an"
+  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an",
+  "c27287920a7628e6": ["Verbunden · ", ["ms"], " ms"],
+  "f7ae85c44491ec3b": "Authentifizierung erforderlich",
+  "a93110dedc086b1c": ["Abgelehnt · HTTP ", ["status"]],
+  "1471c1a627424816": "Zeitüberschreitung",
+  "fffe0d13022b6338": "Ungültige URL",
+  "5bdb146aacebe086": "Proxy",
+  "8a54e79875175ff1": "Umgebungsweite Einstellung. Wählen Sie Alle Projekte und eine Umgebung aus, um Proxy-Einstellungen zu konfigurieren.",
+  "61c9bcdce21b3dbc": "Proxy-Einstellungen gelten pro Umgebung. Wählen Sie eine Umgebung aus, um sie zu konfigurieren.",
+  "0c947b423a3aa857": "Proxy konnte nicht geprüft werden.",
+  "fd4d084f5bc12755": "Geben Sie eine gültige http://- oder https://-URL für HTTP_PROXY ein oder lassen Sie das Feld leer.",
+  "cb2f40eb0327ebc4": "Geben Sie eine gültige http://- oder https://-URL für HTTPS_PROXY ein oder lassen Sie das Feld leer.",
+  "5f6fbc1f2ce18c04": "NO_PROXY darf höchstens 4.096 Zeichen lang sein.",
+  "83d7ade53bd267e2": "Der Befehlsfilter unterstützt bis zu 200 Muster mit jeweils höchstens 256 Zeichen.",
+  "9bd836962df8fce4": "Gespeichert.",
+  "bdcf4d5b64fa64e1": "Proxy-Einstellungen konnten nicht gespeichert werden.",
+  "c400dbfe8503a151": [
+    "Diese Verbindung kann die Proxy-Einstellungen von ",
+    ["environment"],
+    " anzeigen, hat aber keine Berechtigung, sie zu ändern oder zu testen."
+  ],
+  "efea54d7d079b7fe": "Globalen Proxy aktivieren",
+  "b6a625b0474c2c9f": "Proxy-Variablen auf Anbieter-CLIs und Server-HTTP-Anfragen anwenden.",
+  "3332936ef1658868": "Durch Kommas getrennte Hosts, die umgangen werden. Loopback-Adressen werden für T3s eigene HTTP-Anfragen immer umgangen.",
+  "20bf999ed1d29a2f": "Befehlsfilter",
+  "dc5ae09720b021e1": "Ein Glob-Muster pro Zeile. Passende Befehle überspringen die globale Proxy-Injektion.",
+  "4bd6d5c945dae995": "Testen",
+  "8da2cb2319c96a81": "Verwerfen",
+  "e85ab5c927f959bd": "Umgebungsweite Einstellung. Wählen Sie Alle Projekte und eine Umgebung aus, um Proxy-Einstellungen zu konfigurieren.",
+  "fa6ec39168ca9f66": "Proxy-Einstellungen gelten pro Umgebung. Wählen Sie eine Umgebung aus, um sie zu konfigurieren.",
+  "7c83d441cbaf8b66": [
+    "Diese Verbindung kann die Proxy-Einstellungen von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " anzeigen, hat aber keine Berechtigung, sie zu ändern oder zu testen."
+  ],
+  "def7ec190dc9729c": "Durch Kommas getrennte Hosts, die umgangen werden. Loopback-Adressen werden für T3s eigene HTTP-Anfragen immer umgangen.",
+  "3475fc08c02187bd": "Befehlsfilter",
+  "3064aa0740374582": "Ein Glob-Muster pro Zeile. Passende Befehle überspringen die globale Proxy-Injektion."
 }

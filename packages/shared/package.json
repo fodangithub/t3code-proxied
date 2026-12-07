@@ -743,6 +743,10 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./proxy": {
+      "types": "./src/proxy.ts",
+      "import": "./src/proxy.ts"
     }
   },
   "scripts": {

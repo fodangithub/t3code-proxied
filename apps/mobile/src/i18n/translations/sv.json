@@ -13563,5 +13563,45 @@
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "2a2fa55f8a6965af": "Målbeskrivning",
   "a49ef781dc54ea85": "Kopiera mål",
-  "8a4854e7c82b6069": "Visar målbeskrivning och användning"
+  "8a4854e7c82b6069": "Visar målbeskrivning och användning",
+  "c27287920a7628e6": ["Ansluten · ", ["ms"], " ms"],
+  "f7ae85c44491ec3b": "Autentisering krävs",
+  "a93110dedc086b1c": ["Avvisad · HTTP ", ["status"]],
+  "1471c1a627424816": "Tidsgräns överskriden",
+  "fffe0d13022b6338": "Ogiltig URL",
+  "5bdb146aacebe086": "Proxy",
+  "8a54e79875175ff1": "Miljöomfattande inställning. Välj Alla projekt och en miljö för att konfigurera proxyinställningar.",
+  "61c9bcdce21b3dbc": "Proxyinställningar gäller per miljö. Välj en miljö för att konfigurera den.",
+  "0c947b423a3aa857": "Kunde inte kontrollera proxyn.",
+  "fd4d084f5bc12755": "Ange en giltig http://- eller https://-URL för HTTP_PROXY, eller lämna tomt.",
+  "cb2f40eb0327ebc4": "Ange en giltig http://- eller https://-URL för HTTPS_PROXY, eller lämna tomt.",
+  "5f6fbc1f2ce18c04": "NO_PROXY får vara högst 4 096 tecken.",
+  "83d7ade53bd267e2": "Kommandofiltret stöder upp till 200 mönster, vart och ett högst 256 tecken.",
+  "9bd836962df8fce4": "Sparad.",
+  "bdcf4d5b64fa64e1": "Kunde inte spara proxyinställningarna.",
+  "c400dbfe8503a151": [
+    "Den här anslutningen kan visa proxyinställningarna för ",
+    ["environment"],
+    ", men saknar behörighet att ändra eller testa dem."
+  ],
+  "efea54d7d079b7fe": "Aktivera global proxy",
+  "b6a625b0474c2c9f": "Tillämpa proxyvariabler på leverantörs-CLI:er och serverns HTTP-begäranden.",
+  "3332936ef1658868": "Kommaseparerade värdar som kringgås. Loopback-adresser kringgås alltid för T3:s egna HTTP-begäranden.",
+  "20bf999ed1d29a2f": "Kommandofilter",
+  "dc5ae09720b021e1": "Ett glob-mönster per rad. Matchande kommandon hoppar över global proxyinjektion.",
+  "4bd6d5c945dae995": "Testa",
+  "8da2cb2319c96a81": "Ignorera",
+  "e85ab5c927f959bd": "Miljöomfattande inställning. Välj Alla projekt och en miljö för att konfigurera proxyinställningar.",
+  "fa6ec39168ca9f66": "Proxyinställningar gäller per miljö. Välj en miljö för att konfigurera den.",
+  "7c83d441cbaf8b66": [
+    "Den här anslutningen kan visa proxyinställningarna för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", men saknar behörighet att ändra eller testa dem."
+  ],
+  "def7ec190dc9729c": "Kommaseparerade värdar som kringgås. Loopback-adresser kringgås alltid för T3:s egna HTTP-begäranden.",
+  "3475fc08c02187bd": "Kommandofilter",
+  "3064aa0740374582": "Ett glob-mönster per rad. Matchande kommandon hoppar över global proxyinjektion."
 }

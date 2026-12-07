@@ -14760,5 +14760,45 @@
   "15cf1e5f6faf65ee": "Żaden głos nie pasuje.",
   "2a2fa55f8a6965af": "Cel",
   "a49ef781dc54ea85": "Kopiuj cel",
-  "8a4854e7c82b6069": "Pokazuje cel i zużycie"
+  "8a4854e7c82b6069": "Pokazuje cel i zużycie",
+  "c27287920a7628e6": ["Połączono · ", ["ms"], " ms"],
+  "f7ae85c44491ec3b": "Wymagane uwierzytelnianie",
+  "a93110dedc086b1c": ["Odrzucono · HTTP ", ["status"]],
+  "1471c1a627424816": "Przekroczono limit czasu",
+  "fffe0d13022b6338": "Nieprawidłowy URL",
+  "5bdb146aacebe086": "Proxy",
+  "8a54e79875175ff1": "Ustawienie dla całego środowiska. Wybierz Wszystkie projekty i jedno środowisko, aby skonfigurować proxy.",
+  "61c9bcdce21b3dbc": "Ustawienia proxy obowiązują dla każdego środowiska osobno. Wybierz jedno środowisko, aby je skonfigurować.",
+  "0c947b423a3aa857": "Nie udało się sprawdzić proxy.",
+  "fd4d084f5bc12755": "Wprowadź prawidłowy adres URL http:// lub https:// dla HTTP_PROXY albo pozostaw puste.",
+  "cb2f40eb0327ebc4": "Wprowadź prawidłowy adres URL http:// lub https:// dla HTTPS_PROXY albo pozostaw puste.",
+  "5f6fbc1f2ce18c04": "NO_PROXY może mieć maksymalnie 4096 znaków.",
+  "83d7ade53bd267e2": "Filtr poleceń obsługuje maksymalnie 200 wzorców po maksymalnie 256 znaków każdy.",
+  "9bd836962df8fce4": "Zapisano.",
+  "bdcf4d5b64fa64e1": "Nie udało się zapisać ustawień proxy.",
+  "c400dbfe8503a151": [
+    "To połączenie może przeglądać ustawienia proxy środowiska ",
+    ["environment"],
+    ", ale nie ma uprawnień do ich zmiany ani testowania."
+  ],
+  "efea54d7d079b7fe": "Włącz globalne proxy",
+  "b6a625b0474c2c9f": "Stosuj zmienne proxy w narzędziach CLI dostawców i żądaniach HTTP serwera.",
+  "3332936ef1658868": "Hosty oddzielone przecinkami do pominięcia. Adresy pętli zwrotnej są zawsze pomijane dla własnych żądań HTTP T3.",
+  "20bf999ed1d29a2f": "Filtr poleceń",
+  "dc5ae09720b021e1": "Jeden wzorzec glob na wiersz. Pasujące polecenia pomijają globalne wstrzykiwanie proxy.",
+  "4bd6d5c945dae995": "Testuj",
+  "8da2cb2319c96a81": "Odrzuć",
+  "e85ab5c927f959bd": "Ustawienie dla całego środowiska. Wybierz Wszystkie projekty i jedno środowisko, aby skonfigurować proxy.",
+  "fa6ec39168ca9f66": "Ustawienia proxy obowiązują dla każdego środowiska osobno. Wybierz jedno środowisko, aby je skonfigurować.",
+  "7c83d441cbaf8b66": [
+    "To połączenie może przeglądać ustawienia proxy środowiska ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", ale nie ma uprawnień do ich zmiany ani testowania."
+  ],
+  "def7ec190dc9729c": "Hosty oddzielone przecinkami do pominięcia. Adresy pętli zwrotnej są zawsze pomijane dla własnych żądań HTTP T3.",
+  "3475fc08c02187bd": "Filtr poleceń",
+  "3064aa0740374582": "Jeden wzorzec glob na wiersz. Pasujące polecenia pomijają globalne wstrzykiwanie proxy."
 }

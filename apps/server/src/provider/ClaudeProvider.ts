@@ -21,6 +21,7 @@ import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
+import { applyLiveGlobalProxyToChildEnv, LiveGlobalProxyRef } from "../proxy/GlobalProxy.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
   query as claudeQuery,
@@ -506,6 +507,17 @@ const probeClaudeCapabilities = (
         })
       : 0;
     const platform = yield* HostProcess.Platform;
+    const hostEnvironment = yield* HostProcess.Environment;
+    const proxyRef = yield* LiveGlobalProxyRef;
+    const currentProxy = proxyRef === undefined ? undefined : yield* Ref.get(proxyRef);
+    const probeEnvironment = applyLiveGlobalProxyToChildEnv({
+      env: claudeEnvironment,
+      command: executablePath,
+      args: [],
+      proxy: currentProxy,
+      hostEnv: hostEnvironment,
+      platform,
+    });
     const spawnVia =
       platform === "win32"
         ? "launcher-thread"
@@ -522,7 +534,7 @@ const probeClaudeCapabilities = (
           options: buildClaudeCapabilitiesProbeQueryOptions({
             executablePath,
             abortController: abort,
-            environment: claudeEnvironment,
+            environment: probeEnvironment,
             cwd,
             managedMcpConfig,
             spawnVia,

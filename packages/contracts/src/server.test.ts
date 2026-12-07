@@ -639,6 +639,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
         "agentFeedback",
         "cloudSpeechCredentials",
         "observability",
+        "proxy",
         "sourceControlWritingStyle",
         "storageCleanup",
       ],

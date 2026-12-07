@@ -23101,5 +23101,71 @@
   "15cf1e5f6faf65ee": "Keine Stimme passt.",
   "466fedece1f482ae": "Modell",
   "b04d07a7e53f477b": "Das OpenRouter-Modell, das dein Diktat transkribiert.",
-  "e7099a2abf7a2773": "tts text to speech sprachausgabe vorlesen sprechen stimme wiedergabe Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts text to speech sprachausgabe vorlesen sprechen stimme wiedergabe Grok OpenRouter ElevenLabs",
+  "d9dc963a8cb7b62f": [
+    "Globale Proxy-Standards (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") gelten automatisch für diesen Anbieter. Fügen Sie unten eine Variable zum Überschreiben hinzu oder setzen Sie einen leeren Wert, um sie für diesen Anbieter zu deaktivieren."
+  ],
+  "36b1e26de9daeadf": "Proxy-Authentifizierung erforderlich",
+  "7d4ea0320fdd5223": "Geben Sie eine gültige http://- oder https://-Proxy-URL ein",
+  "5bdb146aacebe086": "Proxy",
+  "5bf92e7574b1cfa2": "Wählen Sie eine Umgebung aus, um deren globale Proxy-Einstellungen zu konfigurieren.",
+  "d480a26d63419255": ["Einige Proxy-Einstellungen werden von ", ["organization"], " verwaltet."],
+  "aa794b886ba6a782": "Globaler Proxy",
+  "6d030a632434d2bb": "Leiten Sie T3-Updates, Anbieter-Prüfungen, Terminals, VCS-CLIs und Anbieter-Sitzungen über HTTP/HTTPS-Proxy-Standards. Anbieter-spezifische Umgebungsvariablen überschreiben diese Werte.",
+  "efea54d7d079b7fe": "Globalen Proxy aktivieren",
+  "fc41d0e75553fe4e": "Gespeichert. Gilt sofort für T3-Netzwerkanfragen und neue Prozesse.",
+  "136e0cea1a750af0": [
+    "Diese Verbindung hat keine Berechtigung, Proxy-Einstellungen für ",
+    ["environment"],
+    " zu verwalten."
+  ],
+  "f7481978cfcd2031": "Diese Verbindung hat keine Berechtigung, Proxy-Einstellungen für die ausgewählte Umgebung zu verwalten.",
+  "4b3928b86c8100f5": [
+    "Durch Kommas getrennte Hosts, die den Proxy umgehen. Loopback-Adressen (",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "localhost"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "127.0.0.1"
+    },
+    ", ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "::1"
+    },
+    ") werden für T3s eigene HTTP-Anfragen immer umgangen."
+  ],
+  "0cc7d77885082a31": "Befehlsfilter (Proxy-Injektion umgehen)",
+  "9d6b22a04ff27cae": [
+    "Ein Glob-Muster pro Zeile. Von T3 gestartete Befehle, die einem Muster entsprechen (z. B.",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "git commit *"
+    },
+    " oder",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "gh"
+    },
+    "), überspringen die globale Proxy-Injektion und behalten ihre Host-Umgebung."
+  ],
+  "02c4b40b06c4b51a": "http_proxy https_proxy no_proxy Netzwerk Proxy Server Umgebungsvariablen Anbieter Updates",
+  "89ce33597d26414d": "Proxy-Befehlsfilter",
+  "848180793f4279cb": "umgehen ausschließen git commit gh cli shell proxy filter glob"
 }

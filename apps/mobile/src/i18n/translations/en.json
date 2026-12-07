@@ -13490,5 +13490,45 @@
   "15cf1e5f6faf65ee": "No voice matches.",
   "2a2fa55f8a6965af": "Goal objective",
   "a49ef781dc54ea85": "Copy goal",
-  "8a4854e7c82b6069": "Shows the goal objective and usage"
+  "8a4854e7c82b6069": "Shows the goal objective and usage",
+  "c27287920a7628e6": ["Connected · ", ["ms"], " ms"],
+  "f7ae85c44491ec3b": "Auth required",
+  "a93110dedc086b1c": ["Rejected · HTTP ", ["status"]],
+  "1471c1a627424816": "Timed out",
+  "fffe0d13022b6338": "Invalid URL",
+  "5bdb146aacebe086": "Proxy",
+  "8a54e79875175ff1": "Environment-wide setting. Select All projects and one environment to configure proxy settings.",
+  "61c9bcdce21b3dbc": "Proxy settings apply per environment. Select one environment to configure it.",
+  "0c947b423a3aa857": "Could not check proxy.",
+  "fd4d084f5bc12755": "Enter a valid http:// or https:// URL for HTTP_PROXY, or leave it empty.",
+  "cb2f40eb0327ebc4": "Enter a valid http:// or https:// URL for HTTPS_PROXY, or leave it empty.",
+  "5f6fbc1f2ce18c04": "NO_PROXY must be 4,096 characters or fewer.",
+  "83d7ade53bd267e2": "Command filter supports up to 200 patterns, each 256 characters or fewer.",
+  "9bd836962df8fce4": "Saved.",
+  "bdcf4d5b64fa64e1": "Could not save proxy settings.",
+  "c400dbfe8503a151": [
+    "This connection can view ",
+    ["environment"],
+    "’s proxy settings, but lacks permission to change or test them."
+  ],
+  "efea54d7d079b7fe": "Enable global proxy",
+  "b6a625b0474c2c9f": "Apply proxy variables to provider CLIs and server HTTP requests.",
+  "3332936ef1658868": "Comma-separated hosts to bypass. Loopback addresses are always bypassed for T3’s own HTTP requests.",
+  "20bf999ed1d29a2f": "Command filter",
+  "dc5ae09720b021e1": "One glob pattern per line. Matching commands skip global proxy injection.",
+  "4bd6d5c945dae995": "Test",
+  "8da2cb2319c96a81": "Discard",
+  "e85ab5c927f959bd": "Environment-wide setting. Select All projects and one environment to configure proxy settings.",
+  "fa6ec39168ca9f66": "Proxy settings apply per environment. Select one environment to configure it.",
+  "7c83d441cbaf8b66": [
+    "This connection can view ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s proxy settings, but lacks permission to change or test them."
+  ],
+  "def7ec190dc9729c": "Comma-separated hosts to bypass. Loopback addresses are always bypassed for T3’s own HTTP requests.",
+  "3475fc08c02187bd": "Command filter",
+  "3064aa0740374582": "One glob pattern per line. Matching commands skip global proxy injection."
 }

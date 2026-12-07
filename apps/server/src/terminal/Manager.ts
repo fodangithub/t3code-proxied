@@ -72,6 +72,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -90,6 +91,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
 import { expandHomeVariable } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProcessRunner from "../processRunner.ts";
+import { applyLiveGlobalProxyToChildEnv, LiveGlobalProxyRef } from "../proxy/GlobalProxy.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
@@ -3322,12 +3324,24 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       );
     }
 
+    const proxyRef = yield* LiveGlobalProxyRef;
+    const currentProxy = proxyRef === undefined ? undefined : yield* Ref.get(proxyRef);
+    const hostEnvironment = yield* HostProcess.Environment;
+    const effectiveSpawnEnv = applyLiveGlobalProxyToChildEnv({
+      env: spawnEnv,
+      command: lookup.success,
+      args: candidate.args ?? [],
+      proxy: currentProxy,
+      hostEnv: hostEnvironment,
+      platform,
+    });
+
     const launch = yield* agentScope
       .wrap({
         command: lookup.success,
         args: candidate.args ?? [],
         name: "terminal",
-        env: spawnEnv,
+        env: effectiveSpawnEnv,
         survivesRestart: true,
       })
       .pipe(withShellPreparationTimeout);
@@ -3339,7 +3353,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         cwd: session.cwd,
         cols: session.cols,
         rows: session.rows,
-        env: spawnEnv,
+        env: effectiveSpawnEnv,
       }),
     );
 

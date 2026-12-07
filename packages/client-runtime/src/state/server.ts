@@ -2634,6 +2634,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:check-otlp-endpoint",
       tag: WS_METHODS.serverCheckOtlpEndpoint,
     }),
+    checkProxy: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:check-proxy",
+      tag: WS_METHODS.serverCheckProxy,
+    }),
     checkSecretSource: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:check-secret-source",
       tag: WS_METHODS.serverCheckSecretSource,

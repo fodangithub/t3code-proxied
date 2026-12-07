@@ -19,7 +19,11 @@ import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentHttpApi, type RepositoryIdentity } from "@t3tools/contracts";
+import {
+  DEFAULT_PROXY_SETTINGS,
+  EnvironmentHttpApi,
+  type RepositoryIdentity,
+} from "@t3tools/contracts";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -133,6 +137,8 @@ import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
+import * as GlobalProxy from "./proxy/GlobalProxy.ts";
+import { configureOutboundProxyDispatcher } from "./outboundHttp.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -800,6 +806,19 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
   ProviderUsageLimitsIngestion.layer,
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const providers = yield* ProviderRegistry.ProviderRegistry;
+      const usageLimits = yield* UsageLimitSources.UsageLimitSources;
+      const layer = GlobalProxy.layer(() =>
+        Effect.all(
+          [providers.refresh().pipe(Effect.ignore), usageLimits.refresh.pipe(Effect.ignore)],
+          { concurrency: "unbounded", discard: true },
+        ),
+      );
+      yield* Layer.build(layer);
+    }),
+  ),
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
@@ -1055,6 +1074,18 @@ const layerMakeServer = Layer.unwrap(
     // fixPath rewrites PATH, so pin the launcher the shell chose before it does.
     const invokedAs = (yield* resolveLauncherPath) ?? (yield* HostProcess.InvokedAs);
     yield* fixPath({ shellEnvironmentPrepared: config.shellEnvironmentPrepared });
+
+    // Seed the live proxy ref and global fetch dispatcher before startup probes run.
+    const initialProxy = yield* ServerSettings.readServerSettingsFromDisk.pipe(
+      Effect.map((settings) => settings.proxy),
+      Effect.provide(ManagedPolicy.layer),
+      Effect.orElseSucceed(() => DEFAULT_PROXY_SETTINGS),
+    );
+    const liveProxyRef = yield* GlobalProxy.LiveGlobalProxyRef;
+    if (liveProxyRef !== undefined) {
+      yield* Ref.set(liveProxyRef, initialProxy);
+    }
+    yield* Effect.sync(() => configureOutboundProxyDispatcher(initialProxy));
 
     const layerHttpListening = Layer.effectDiscard(
       Effect.gen(function* () {
@@ -1401,6 +1432,11 @@ const layerMakeServer = Layer.unwrap(
 export const runServer = Layer.launch(
   // For the layers above whose spawner requirement is not met by one of them.
   layerMakeServer.pipe(
-    Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
+    Layer.provide(
+      GlobalProxy.layerProxySpawner.pipe(
+        Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
+      ),
+    ),
+    Layer.provide(Layer.effect(GlobalProxy.LiveGlobalProxyRef, Ref.make(DEFAULT_PROXY_SETTINGS))),
   ),
 );

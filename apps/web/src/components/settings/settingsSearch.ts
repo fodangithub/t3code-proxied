@@ -934,6 +934,24 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "global-proxy",
+    title: msg("Global proxy"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg(
+        "http_proxy https_proxy no_proxy network proxy server environment variables providers updates",
+      ),
+    ],
+  },
+  {
+    id: "proxy-command-filter",
+    title: msg("Proxy command filter"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("bypass exclude git commit gh cli shell proxy filter glob")],
+  },
+  {
     id: "keep-awake-while-agents-work",
     title: msg("Keep awake while agents work"),
     to: "/settings/maintenance",

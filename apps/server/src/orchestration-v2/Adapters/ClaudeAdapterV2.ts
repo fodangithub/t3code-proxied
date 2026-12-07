@@ -205,6 +205,7 @@ import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import { applyLiveGlobalProxyToChildEnv, LiveGlobalProxyRef } from "../../proxy/GlobalProxy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
@@ -1880,11 +1881,21 @@ export const layerQueryRunner: Layer.Layer<
         endsOnFailedRequest = claudeHistoryEndsOnFailedRequest(history);
         resumeSessionAt = claudeResumeSessionAt(history) ?? resumeSessionAt;
       }
+      const proxyRef = yield* LiveGlobalProxyRef;
+      const currentProxy = proxyRef === undefined ? undefined : yield* Ref.get(proxyRef);
+      const sessionEnv = applyLiveGlobalProxyToChildEnv({
+        env: sdkOptions.env ?? hostEnvironment,
+        command: sdkOptions.pathToClaudeCodeExecutable ?? "claude",
+        args: [],
+        proxy: currentProxy,
+        hostEnv: hostEnvironment,
+        platform,
+      });
       const queryOptions = {
         ...sdkOptions,
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
         env: {
-          ...(sdkOptions.env ?? hostEnvironment),
+          ...sessionEnv,
           // The CLI would re-run a failed request by itself, then run the resume prompt as a second turn.
           ...(input.resume && !endsOnFailedRequest
             ? {

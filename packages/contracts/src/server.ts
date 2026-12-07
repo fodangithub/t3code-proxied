@@ -15,6 +15,7 @@ import {
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
+  TrimmedString,
 } from "./baseSchemas.ts";
 import {
   KeybindingCommand,
@@ -765,6 +766,21 @@ export const OtlpEndpointCheckResult = Schema.Union([
   Schema.TaggedStruct("Unreachable", { timedOut: Schema.Boolean }),
 ]);
 export type OtlpEndpointCheckResult = typeof OtlpEndpointCheckResult.Type;
+
+export const ProxyCheckInput = Schema.Struct({
+  httpProxy: Schema.optionalKey(TrimmedString),
+  httpsProxy: Schema.optionalKey(TrimmedString),
+});
+export type ProxyCheckInput = typeof ProxyCheckInput.Type;
+
+export const ProxyCheckResult = Schema.Union([
+  Schema.TaggedStruct("Connected", { latencyMs: Schema.Number }),
+  Schema.TaggedStruct("AuthRequired", {}),
+  Schema.TaggedStruct("Rejected", { status: Schema.Number }),
+  Schema.TaggedStruct("Unreachable", { timedOut: Schema.Boolean }),
+  Schema.TaggedStruct("InvalidUrl", {}),
+]);
+export type ProxyCheckResult = typeof ProxyCheckResult.Type;
 
 /** The client tells the server what it is, so the triage context can name it. */
 export const ServerPrepareTriageInput = Schema.Struct({

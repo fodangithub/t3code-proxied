@@ -1106,6 +1106,42 @@ export const ObservabilitySettings = Schema.Struct({
 });
 export type ObservabilitySettings = typeof ObservabilitySettings.Type;
 
+export const DEFAULT_PROXY_NO_PROXY = "localhost,127.0.0.1,::1";
+
+const isValidProxyUrl = (value: string): boolean => {
+  if (value === "") return true;
+  if (!/^https?:\/\//i.test(value) || !URL.canParse(value)) return false;
+  const parsed = new URL(value);
+  return (
+    (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0
+  );
+};
+
+export const ProxyUrl = TrimmedString.check(
+  Schema.isMaxLength(2048),
+  Schema.makeFilter(isValidProxyUrl, {
+    expected: "an empty string or an http:// or https:// proxy URL",
+  }),
+);
+export type ProxyUrl = typeof ProxyUrl.Type;
+
+export const ProxyCommandFilterPattern = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
+export const ProxyCommandFilter = Schema.Array(ProxyCommandFilterPattern).check(
+  Schema.isMaxLength(200),
+);
+
+export const ProxySettings = Schema.Struct({
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  httpProxy: ProxyUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  httpsProxy: ProxyUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  noProxy: TrimmedString.check(Schema.isMaxLength(4096)).pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PROXY_NO_PROXY)),
+  ),
+  commandFilter: ProxyCommandFilter.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+});
+export type ProxySettings = typeof ProxySettings.Type;
+export const DEFAULT_PROXY_SETTINGS: ProxySettings = Schema.decodeSync(ProxySettings)({});
+
 export const SourceControlWritingStyleMode = Schema.Literals([
   "repo_conventions",
   "conventional_commits",
@@ -1673,6 +1709,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  proxy: ProxySettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   sourceControlHosts: Schema.Record(Schema.String, SourceControlHostSettings).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -1735,6 +1772,7 @@ const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "agentFeedback",
   "cloudSpeechCredentials",
   "observability",
+  "proxy",
   "sourceControlWritingStyle",
 ]);
 
@@ -2318,6 +2356,15 @@ export const ServerSettingsPatch = Schema.Struct({
       otlpLogsUrl: Schema.optionalKey(TrimmedString),
     }),
   ),
+  proxy: Schema.optionalKey(
+    Schema.Struct({
+      enabled: Schema.optionalKey(Schema.Boolean),
+      httpProxy: Schema.optionalKey(ProxyUrl),
+      httpsProxy: Schema.optionalKey(ProxyUrl),
+      noProxy: Schema.optionalKey(TrimmedString.check(Schema.isMaxLength(4096))),
+      commandFilter: Schema.optionalKey(ProxyCommandFilter),
+    }),
+  ),
   /** Merges per host, replacing patched fields whole; redaction markers retain secrets, empty secrets remove them. A non-empty token map keeps the saved tokens of hosts it omits; an empty map clears them all. */
   sourceControlHosts: Schema.optionalKey(Schema.Record(Schema.String, SourceControlHostSettings)),
   offeredSourceControlProviders: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
@@ -2385,6 +2432,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "usageLimitSources" ||
       key === "textGenerators" ||
       key === "secretProviders" ||
+      // Redirecting all provider and host outbound traffic requires provider authority.
+      key === "proxy" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {

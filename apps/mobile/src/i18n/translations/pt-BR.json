@@ -13693,5 +13693,45 @@
   "15cf1e5f6faf65ee": "Nenhuma voz corresponde.",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
-  "8a4854e7c82b6069": "Mostra o objetivo e o uso"
+  "8a4854e7c82b6069": "Mostra o objetivo e o uso",
+  "c27287920a7628e6": ["Conectado · ", ["ms"], " ms"],
+  "f7ae85c44491ec3b": "Autenticação necessária",
+  "a93110dedc086b1c": ["Rejeitado · HTTP ", ["status"]],
+  "1471c1a627424816": "Tempo esgotado",
+  "fffe0d13022b6338": "URL inválida",
+  "5bdb146aacebe086": "Proxy",
+  "8a54e79875175ff1": "Configuração de todo o ambiente. Selecione Todos os projetos e um ambiente para configurar o proxy.",
+  "61c9bcdce21b3dbc": "As configurações de proxy aplicam-se por ambiente. Selecione um ambiente para configurá-lo.",
+  "0c947b423a3aa857": "Não foi possível verificar o proxy.",
+  "fd4d084f5bc12755": "Digite uma URL http:// ou https:// válida para HTTP_PROXY ou deixe em branco.",
+  "cb2f40eb0327ebc4": "Digite uma URL http:// ou https:// válida para HTTPS_PROXY ou deixe em branco.",
+  "5f6fbc1f2ce18c04": "NO_PROXY deve ter no máximo 4.096 caracteres.",
+  "83d7ade53bd267e2": "O filtro de comandos suporta até 200 padrões, cada um com no máximo 256 caracteres.",
+  "9bd836962df8fce4": "Salvo.",
+  "bdcf4d5b64fa64e1": "Não foi possível salvar as configurações de proxy.",
+  "c400dbfe8503a151": [
+    "Esta conexão pode visualizar as configurações de proxy de ",
+    ["environment"],
+    ", mas não tem permissão para alterá-las ou testá-las."
+  ],
+  "efea54d7d079b7fe": "Ativar proxy global",
+  "b6a625b0474c2c9f": "Aplicar variáveis de proxy às CLIs de provedores e solicitações HTTP do servidor.",
+  "3332936ef1658868": "Hosts separados por vírgula a ignorar. Endereços de loopback são sempre ignorados para as próprias solicitações HTTP do T3.",
+  "20bf999ed1d29a2f": "Filtro de comandos",
+  "dc5ae09720b021e1": "Um padrão glob por linha. Comandos correspondentes ignoram a injeção de proxy global.",
+  "4bd6d5c945dae995": "Testar",
+  "8da2cb2319c96a81": "Descartar",
+  "e85ab5c927f959bd": "Configuração de todo o ambiente. Selecione Todos os projetos e um ambiente para configurar o proxy.",
+  "fa6ec39168ca9f66": "As configurações de proxy aplicam-se por ambiente. Selecione um ambiente para configurá-lo.",
+  "7c83d441cbaf8b66": [
+    "Esta conexão pode visualizar as configurações de proxy de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", mas não tem permissão para alterá-las ou testá-las."
+  ],
+  "def7ec190dc9729c": "Hosts separados por vírgula a ignorar. Endereços de loopback são sempre ignorados para as próprias solicitações HTTP do T3.",
+  "3475fc08c02187bd": "Filtro de comandos",
+  "3064aa0740374582": "Um padrão glob por linha. Comandos correspondentes ignoram a injeção de proxy global."
 }

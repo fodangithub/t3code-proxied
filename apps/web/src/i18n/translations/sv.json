@@ -22875,5 +22875,71 @@
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "466fedece1f482ae": "Modell",
   "b04d07a7e53f477b": "OpenRouter-modellen som transkriberar din diktering.",
-  "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs",
+  "d9dc963a8cb7b62f": [
+    "Globala proxy-standardvärden (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") gäller automatiskt för den här leverantören. Lägg till en variabel nedan för att åsidosätta den eller ange ett tomt värde för att inaktivera den för leverantören."
+  ],
+  "36b1e26de9daeadf": "Proxyautentisering krävs",
+  "7d4ea0320fdd5223": "Ange en giltig http://- eller https://-proxy-URL",
+  "5bdb146aacebe086": "Proxy",
+  "5bf92e7574b1cfa2": "Välj en miljö för att konfigurera dess globala proxyinställningar.",
+  "d480a26d63419255": ["Vissa proxyinställningar hanteras av ", ["organization"], "."],
+  "aa794b886ba6a782": "Global proxy",
+  "6d030a632434d2bb": "Dirigera T3-uppdateringar, leverantörskontroller, terminaler, VCS-CLI:er och leverantörssessioner via HTTP/HTTPS-proxystandardvärden. Leverantörsspecifika miljövariabler åsidosätter dessa värden.",
+  "efea54d7d079b7fe": "Aktivera global proxy",
+  "fc41d0e75553fe4e": "Sparad. Gäller omedelbart för T3-nätverksbegäranden och nya processer.",
+  "136e0cea1a750af0": [
+    "Den här anslutningen saknar behörighet att hantera proxyinställningar i ",
+    ["environment"],
+    "."
+  ],
+  "f7481978cfcd2031": "Den här anslutningen saknar behörighet att hantera proxyinställningar i den valda miljön.",
+  "4b3928b86c8100f5": [
+    "Kommaseparerade värdar som kringgår proxyn. Loopback-adresser (",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "localhost"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "127.0.0.1"
+    },
+    ", ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "::1"
+    },
+    ") kringgås alltid för T3:s egna HTTP-begäranden."
+  ],
+  "0cc7d77885082a31": "Kommandofilter (kringgå proxyinjektion)",
+  "9d6b22a04ff27cae": [
+    "Ett glob-mönster per rad. T3-startade kommandon som matchar ett mönster (som",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "git commit *"
+    },
+    " eller",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "gh"
+    },
+    ") hoppar över global proxyinjektion och behåller sin värdmiljö."
+  ],
+  "02c4b40b06c4b51a": "http_proxy https_proxy no_proxy nätverk proxy server miljövariabler leverantörer uppdateringar",
+  "89ce33597d26414d": "Proxykommandofilter",
+  "848180793f4279cb": "kringgå exkludera git commit gh cli shell proxy filter glob"
 }

@@ -38,6 +38,8 @@ import {
   readCustomModelEntries,
   toCustomModelSetting,
 } from "@t3tools/shared/model";
+import { activeGlobalProxyEnvNames } from "@t3tools/shared/proxy";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -89,6 +91,25 @@ import {
   providerAuthLabel,
 } from "./providerStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+function ProviderProxyInheritedNotice({
+  environmentId,
+}: {
+  readonly environmentId: EnvironmentId;
+}) {
+  const proxy = useEnvironmentSettings(environmentId, (settings) => settings.proxy);
+  const inheritedProxyEnvNames = activeGlobalProxyEnvNames(proxy);
+  if (inheritedProxyEnvNames.length === 0) return null;
+  return (
+    <p className="border-b border-border/60 px-3 py-2 text-xs text-muted-foreground sm:px-4">
+      <T>
+        Global proxy defaults (<Var>{inheritedProxyEnvNames.join(", ")}</Var>) apply to this
+        provider automatically. Add a variable below to override it, or set an empty value to
+        disable it for this provider.
+      </T>
+    </p>
+  );
+}
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -1530,6 +1551,9 @@ export function ProviderInstanceCard({
       >
         {instanceLocks?.wholeEnvironment ? (
           <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
+        ) : null}
+        {environmentId !== undefined ? (
+          <ProviderProxyInheritedNotice environmentId={environmentId} />
         ) : null}
         <div className={instanceLocks?.wholeEnvironment ? "opacity-50" : undefined}>
           <ProviderEnvironmentSection

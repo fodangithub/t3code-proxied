@@ -23042,5 +23042,75 @@
   "15cf1e5f6faf65ee": "Nenhuma voz corresponde.",
   "466fedece1f482ae": "Modelo",
   "b04d07a7e53f477b": "O modelo do OpenRouter que transcreve seu ditado.",
-  "e7099a2abf7a2773": "tts texto para fala ler em voz alta voz reprodução Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts texto para fala ler em voz alta voz reprodução Grok OpenRouter ElevenLabs",
+  "d9dc963a8cb7b62f": [
+    "Os padrões de proxy global (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") se aplicam automaticamente a este provedor. Adicione uma variável abaixo para substituí-lo ou defina um valor vazio para desativá-lo neste provedor."
+  ],
+  "36b1e26de9daeadf": "Autenticação de proxy necessária",
+  "7d4ea0320fdd5223": "Digite uma URL de proxy http:// ou https:// válida",
+  "5bdb146aacebe086": "Proxy",
+  "5bf92e7574b1cfa2": "Escolha um ambiente para configurar as definições de proxy global.",
+  "d480a26d63419255": [
+    "Algumas configurações de proxy são gerenciadas por ",
+    ["organization"],
+    "."
+  ],
+  "aa794b886ba6a782": "Proxy global",
+  "6d030a632434d2bb": "Roteie atualizações do T3, sondagens de provedores, terminais, CLIs de VCS e sessões de provedores através dos padrões de proxy HTTP/HTTPS. Variáveis de ambiente por provedor substituem esses valores.",
+  "efea54d7d079b7fe": "Ativar proxy global",
+  "fc41d0e75553fe4e": "Salvo. Aplica-se imediatamente às solicitações de rede do T3 e aos novos processos.",
+  "136e0cea1a750af0": [
+    "Esta conexão não tem permissão para gerenciar configurações de proxy em ",
+    ["environment"],
+    "."
+  ],
+  "f7481978cfcd2031": "Esta conexão não tem permissão para gerenciar configurações de proxy no ambiente selecionado.",
+  "4b3928b86c8100f5": [
+    "Hosts separados por vírgula que ignoram o proxy. Endereços de loopback (",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "localhost"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "127.0.0.1"
+    },
+    ", ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "::1"
+    },
+    ") são sempre ignorados para as próprias solicitações HTTP do T3."
+  ],
+  "0cc7d77885082a31": "Filtro de comandos (ignorar injeção de proxy)",
+  "9d6b22a04ff27cae": [
+    "Um padrão glob por linha. Comandos iniciados pelo T3 que correspondam a qualquer padrão (como",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "git commit *"
+    },
+    " ou",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "gh"
+    },
+    ") ignoram a injeção de proxy global e mantêm seu ambiente de host."
+  ],
+  "02c4b40b06c4b51a": "http_proxy https_proxy no_proxy rede proxy servidor variáveis de ambiente provedores atualizações",
+  "89ce33597d26414d": "Filtro de comandos do proxy",
+  "848180793f4279cb": "ignorar excluir git commit gh cli shell proxy filtro glob"
 }

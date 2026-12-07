@@ -1,4 +1,6 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { parsePersistedServerProxySettings } from "@t3tools/shared/serverSettings";
+import { DEFAULT_PROXY_SETTINGS } from "@t3tools/contracts";
 import {
   CLI_RELEASE_BASE_URL_ENV,
   CLI_RELEASE_CHANNELS,
@@ -16,6 +18,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import {
@@ -53,6 +56,8 @@ import {
 import { runStagedServicePreflight } from "../cloud/servicePreflight.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpdates.ts";
+import { configureOutboundProxyDispatcher } from "../outboundHttp.ts";
+import * as GlobalProxy from "../proxy/GlobalProxy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
@@ -353,6 +358,17 @@ export const updateCommand = Command.make("update", {
     Effect.gen(function* () {
       const logLevel = yield* GlobalFlag.LogLevel;
       const config = yield* resolveCliAuthConfig(flags, logLevel);
+      const fs = yield* FileSystem.FileSystem;
+      const rawSettings = yield* fs.readFileString(config.settingsPath).pipe(Effect.option);
+      const persistedProxy = Option.isSome(rawSettings)
+        ? parsePersistedServerProxySettings(rawSettings.value)
+        : DEFAULT_PROXY_SETTINGS;
+      yield* Effect.sync(() => configureOutboundProxyDispatcher(persistedProxy));
+      const proxyRefLayer = Layer.effect(GlobalProxy.LiveGlobalProxyRef, Ref.make(persistedProxy));
+      const proxyProcessRunnerLayer = ProcessRunner.layer.pipe(
+        Layer.provide(GlobalProxy.layerProxySpawner),
+        Layer.provide(proxyRefLayer),
+      );
       return yield* runUpdate({
         baseDir: config.baseDir,
         logsDir: config.logsDir,
@@ -367,7 +383,7 @@ export const updateCommand = Command.make("update", {
         Effect.provide(
           Layer.mergeAll(
             CliService.layer(config),
-            ProcessRunner.layer,
+            proxyProcessRunnerLayer,
             FetchHttpClient.layer,
             ManagedPolicy.layer,
           ),

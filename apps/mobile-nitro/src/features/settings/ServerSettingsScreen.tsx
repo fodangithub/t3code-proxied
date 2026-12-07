@@ -49,6 +49,7 @@ import {
   type ScopedMobileSettingsTarget,
   uniformMobileSetting,
 } from "./scopedServerSettings.ts";
+import { ProxySettingsSection } from "./ProxySettingsSection.tsx";
 import { SourceControlSections } from "./SourceControlScreens.tsx";
 
 export const SERVER_SETTINGS_TITLES: Record<ServerSettingsPage, string | Msg> = {
@@ -941,6 +942,7 @@ function MaintenanceSections(props: {
           ),
         )}
       </GroupedSection>
+      <ProxySettingsSection targets={props.targets} projectSelected={props.projectSelected} />
     </>
   );
 }
