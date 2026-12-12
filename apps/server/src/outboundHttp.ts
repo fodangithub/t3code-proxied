@@ -7,30 +7,18 @@ import type * as Undici from "undici";
 
 // undici is external to the CLI bundle; Node single-executables can load it from disk only with require.
 const requireUndici = NodeModule.createRequire(import.meta.url);
+export const loadUndici = () => requireUndici("undici") as typeof Undici;
 
-let customProxyDispatcherInstalled = false;
+let customProxy: Undici.EnvHttpProxyAgent.Options | undefined;
 let preProxyUsedEnvProxy = false;
+
+// Node's agent comes from its internal undici copy, so `instanceof` against the npm class is false.
+const usesEnvProxy = (undici: typeof Undici) =>
+  undici.getGlobalDispatcher().constructor.name === "EnvHttpProxyAgent";
 
 /** Node 26 bundles h2-capable undici 8; Node 22/24 and Electron stay on HTTP/1.1 with 6/7. */
 export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
   Number.parseInt(bundledUndiciVersion ?? "", 10) >= 8;
-
-/** Builds a standalone undici dispatcher for an explicit HTTP/HTTPS proxy configuration. */
-function createScopedProxyDispatcher(input: {
-  readonly httpProxy: string;
-  readonly httpsProxy: string;
-  readonly noProxy: string;
-}): Undici.Dispatcher {
-  const undici = requireUndici("undici") as typeof Undici;
-  return new undici.EnvHttpProxyAgent({
-    httpProxy: input.httpProxy,
-    httpsProxy: input.httpsProxy,
-    noProxy: effectiveServerNoProxy(input.noProxy),
-    allowH2: false,
-    // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
-    clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
-  });
-}
 
 /** Sends a single HEAD request through a temporary scoped proxy dispatcher and closes it. */
 export async function probeViaProxyDispatcher(input: {
@@ -39,12 +27,16 @@ export async function probeViaProxyDispatcher(input: {
   readonly httpsProxy: string;
   readonly signal?: AbortSignal;
 }): Promise<number> {
-  const undici = requireUndici("undici") as typeof Undici;
-  const dispatcher = createScopedProxyDispatcher({
-    httpProxy: input.httpProxy,
-    httpsProxy: input.httpsProxy,
-    noProxy: "",
-  });
+  const undici = loadUndici();
+  const dispatcher = makeHttp1Dispatcher(
+    undici,
+    {},
+    {
+      httpProxy: input.httpProxy,
+      httpsProxy: input.httpsProxy,
+      noProxy: effectiveServerNoProxy(""),
+    },
+  );
   try {
     const response = await undici.request(input.target, {
       method: "HEAD",
@@ -58,21 +50,33 @@ export async function probeViaProxyDispatcher(input: {
   }
 }
 
+/**
+ * A dispatcher on HTTP/1.1 that follows the same proxy settings as fetch by default.
+ * `connect` reaches only connections made from here, never a proxy's side.
+ */
+export function makeHttp1Dispatcher(
+  undici: typeof Undici,
+  options: Pick<Undici.Agent.Options, "connect"> = {},
+  proxy: Undici.EnvHttpProxyAgent.Options | null = usesEnvProxy(undici)
+    ? (customProxy ?? {})
+    : null,
+): Undici.Dispatcher {
+  return proxy === null
+    ? new undici.Agent({ ...options, allowH2: false })
+    : new undici.EnvHttpProxyAgent({
+        ...proxy,
+        ...options,
+        allowH2: false,
+        // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
+        clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
+      });
+}
+
 /** Preserves the EnvHttpProxyAgent installed by --use-env-proxy / NODE_USE_ENV_PROXY. */
 export function installHttp1FetchDispatcher(): void {
-  const undici = requireUndici("undici") as typeof Undici;
-  // Node's agent comes from its internal undici copy, so `instanceof` against the npm class is false.
-  const usesEnvProxy = undici.getGlobalDispatcher().constructor.name === "EnvHttpProxyAgent";
-  customProxyDispatcherInstalled = false;
-  undici.setGlobalDispatcher(
-    usesEnvProxy
-      ? new undici.EnvHttpProxyAgent({
-          allowH2: false,
-          // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
-          clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
-        })
-      : new undici.Agent({ allowH2: false }),
-  );
+  const undici = loadUndici();
+  customProxy = undefined;
+  undici.setGlobalDispatcher(makeHttp1Dispatcher(undici));
 }
 
 /**
@@ -80,31 +84,22 @@ export function installHttp1FetchDispatcher(): void {
  * Always keeps loopback (`localhost`, `127.0.0.1`, `::1`) bypassed and stays on HTTP/1.1.
  */
 export function configureOutboundProxyDispatcher(proxy: ProxySettings | null | undefined): void {
-  const undici = requireUndici("undici") as typeof Undici;
-  if (!customProxyDispatcherInstalled) {
-    preProxyUsedEnvProxy = undici.getGlobalDispatcher().constructor.name === "EnvHttpProxyAgent";
+  const undici = loadUndici();
+  if (!customProxy) {
+    preProxyUsedEnvProxy = usesEnvProxy(undici);
   }
   const resolved = proxy ?? undefined;
-  if (hasActiveGlobalProxy(resolved)) {
-    customProxyDispatcherInstalled = true;
-    undici.setGlobalDispatcher(
-      createScopedProxyDispatcher({
+  const nextProxy = hasActiveGlobalProxy(resolved)
+    ? {
         httpProxy: resolved.httpProxy.trim(),
         httpsProxy: resolved.httpsProxy.trim(),
-        noProxy: resolved.noProxy,
-      }),
-    );
-    return;
-  }
-  customProxyDispatcherInstalled = false;
+        noProxy: effectiveServerNoProxy(resolved.noProxy),
+      }
+    : undefined;
   undici.setGlobalDispatcher(
-    preProxyUsedEnvProxy
-      ? new undici.EnvHttpProxyAgent({
-          allowH2: false,
-          clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
-        })
-      : new undici.Agent({ allowH2: false }),
+    makeHttp1Dispatcher(undici, {}, nextProxy ?? (preProxyUsedEnvProxy ? {} : null)),
   );
+  customProxy = nextProxy;
 }
 
 /** Avoids uncaught idle-timeout errors on h2 streams (https://github.com/nodejs/undici/issues/5936). */
