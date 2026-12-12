@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- tests a real local HTTP proxy server against undici and FetchHttpClient.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests a real local HTTP proxy server against undici and FetchHttpClient.
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import { it } from "@effect/vitest";
