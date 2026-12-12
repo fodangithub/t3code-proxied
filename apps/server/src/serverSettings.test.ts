@@ -242,9 +242,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   it.effect("deep merges nested settings updates without dropping siblings", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const translationPrompt = "Use technical {language}.";
+      const translator = createModelSelection(
+        ProviderInstanceId.make("claudeAgent"),
+        "claude-haiku-5-5",
+      );
 
       yield* serverSettings.updateSettings({
         observability: { otlpTracesUrl: "http://localhost:4318/v1/traces" },
+        translationPrompt,
+        translationModelSelection: createModelSelection(
+          ProviderInstanceId.make("codex"),
+          "gpt-5.4-mini",
+          [{ id: "reasoningEffort", value: "low" }],
+        ),
         textGenerationModelSelection: {
           instanceId: ProviderInstanceId.make("codex"),
           model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
@@ -261,6 +272,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
 
       const next = yield* serverSettings.updateSettings({
         observability: { otlpMetricsUrl: "http://localhost:4318/v1/metrics" },
+        translationModelSelection: translator,
         textGenerationModelSelection: {
           options: [{ id: "fastMode", value: false }],
         },
@@ -268,6 +280,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
 
       assert.equal(next.observability.otlpTracesUrl, "http://localhost:4318/v1/traces");
       assert.equal(next.observability.otlpMetricsUrl, "http://localhost:4318/v1/metrics");
+      const fs = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      const persisted = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
+      assert.deepEqual(persisted.translationModelSelection, translator);
+      assert.equal(persisted.translationPrompt, translationPrompt);
+      assert.deepEqual(persisted.textGenerationModelSelection, next.textGenerationModelSelection);
       assert.deepEqual(
         next.textGenerationModelSelection,
         createModelSelection(

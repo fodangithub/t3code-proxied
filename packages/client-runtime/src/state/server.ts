@@ -2669,6 +2669,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:check-proxy",
       tag: WS_METHODS.serverCheckProxy,
     }),
+    translateText: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:translate-text",
+      tag: WS_METHODS.serverTranslateText,
+    }),
     checkSecretSource: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:check-secret-source",
       tag: WS_METHODS.serverCheckSecretSource,

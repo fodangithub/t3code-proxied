@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AcpRegistryUrlAuthAction } from "./acpRegistry.ts";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "./assistantCitations.ts";
 import {
   type EnvironmentMachineKind,
   ExecutionEnvironmentDescriptor,
@@ -10,6 +11,7 @@ import { AuthClientPresentationMetadata, ServerAuthDescriptor } from "./auth.ts"
 import {
   ForwardCompatibleArray,
   IsoDateTime,
+  NonBlankString,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
@@ -790,6 +792,29 @@ export const ProxyCheckResult = Schema.Union([
   Schema.TaggedStruct("InvalidUrl", {}),
 ]);
 export type ProxyCheckResult = typeof ProxyCheckResult.Type;
+
+export const TRANSLATION_LANGUAGES = [
+  "zh",
+  "en",
+  "de",
+  "es",
+  "fr",
+  "ja",
+  "ko",
+  "pl",
+  "pt-BR",
+  "ru",
+  "sv",
+] as const;
+export const TRANSLATION_CONTEXT_MAX_LENGTH = 32_000;
+export const TranslateTextInput = Schema.Struct({
+  text: NonBlankString.check(Schema.isMaxLength(ASSISTANT_CITATION_MAX_TEXT_LENGTH)),
+  context: Schema.optionalKey(
+    NonBlankString.check(Schema.isMaxLength(TRANSLATION_CONTEXT_MAX_LENGTH)),
+  ),
+  targetLanguage: Schema.Literals(TRANSLATION_LANGUAGES),
+});
+export type TranslateTextInput = typeof TranslateTextInput.Type;
 
 /** The client tells the server what it is, so the triage context can name it. */
 export const ServerPrepareTriageInput = Schema.Struct({

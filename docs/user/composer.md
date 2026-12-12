@@ -72,9 +72,27 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 }
 ```
 
+## Translate selected text
+
+On web and desktop, select up to 8,000 characters in an assistant response or an expanded proposed plan and click **Translate**. The translation opens beside the selection in Simplified Chinese. Choose another language in the popup to translate the same passage again. The popup displays formatted Markdown. **Copy translation** copies the Markdown source. Press `Escape` to close the popup.
+
+T3 Code sends the translation prompt to the model only when you click **Translate** or choose another language. The result stays out of your draft and chat history.
+
+In **Settings → Threads → Translation**, choose a **Translation model** for the environment. You can use a different provider or model from the one that generates thread titles. Reset the translation model to follow **Text generation** again.
+
+**Translation prompt** is the complete prompt. T3 Code replaces these placeholders wherever you use them.
+
+- `{selection}` is the text you highlighted.
+- `{context}` includes the complete sentences touched by your selection. It stays empty when you select whole sentences or paragraphs, or when the context exceeds 32,000 characters.
+- `{language}` is the target language in the popup.
+
+T3 Code omits `<context>{context}</context>` when there is no extra context. It escapes angle brackets in the inserted text so a tag in the passage cannot close a prompt block.
+
+For example, use `Translate this into {language} and preserve the formatting. {selection}` to send only the highlighted text along with your instructions. Choose **Reset to default** to restore the original prompt and keep your chosen model.
+
 ## Quote an assistant response
 
-- **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
+- On **web and desktop**, bind [`chat.citeSelection`](keybindings.md) and use that shortcut on the selected text. The toolbar still shows **Cite** when the server lacks translation support or you don't have permission to run the model. Click the pencil on a quote chip to edit its comment or click the chip to jump back to the source.
 - **Mobile**: Long-press an assistant response or proposed plan, select text, and tap **Cite**. Tap a quote chip to edit its comment, remove it, or jump to the source.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).

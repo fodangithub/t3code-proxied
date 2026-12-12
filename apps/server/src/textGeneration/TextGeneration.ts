@@ -47,6 +47,7 @@ type TextGenerationOp =
   | "generateBranchName"
   | "generateThreadTitle"
   | "generateReviewGuide"
+  | "generateTranslation"
   | "generateTranscriptionPostProcessing";
 
 const resolveInstance = (
@@ -126,6 +127,13 @@ export const make = Effect.gen(function* () {
             }),
         ),
       );
+      // A dedicated translation provider may be the only one allowed to see the passage.
+      if (operation === "generateTranslation" && settings.translationModelSelection !== null) {
+        return yield* new TextGenerationError({
+          operation,
+          detail: "The selected translation model is unavailable.",
+        });
+      }
       const rejected = selection;
       const fallbackWhere = (sameInstance: boolean) =>
         fallbackTextGenerationModelSelection(
@@ -204,6 +212,14 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateReviewGuide({ ...input, modelSelection }),
+      );
+    }),
+    generateTranslation: Effect.fn("TextGeneration.generateTranslation")(function (input) {
+      return generate(
+        "generateTranslation",
+        input.modelSelection,
+        null,
+        (service, modelSelection) => service.generateTranslation({ ...input, modelSelection }),
       );
     }),
     generateTranscriptionPostProcessing: Effect.fn(

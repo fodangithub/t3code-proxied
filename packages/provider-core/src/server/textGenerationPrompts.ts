@@ -1,13 +1,48 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { limitTitleMessage } from "./threadTitleContext.ts";
-import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
+import type { BranchNamingOptions, ChatAttachment, TranslateTextInput } from "@t3tools/contracts";
+import {
+  TRANSLATION_CONTEXT_PLACEHOLDER,
+  TRANSLATION_LANGUAGE_PLACEHOLDER,
+  TRANSLATION_SELECTION_PLACEHOLDER,
+} from "@t3tools/contracts/settings";
 
 import { limitSection } from "./textGenerationUtils.ts";
 import type { ReviewGuideStackLayer } from "./textGeneration.ts";
 import type { TextGenerationPolicy } from "@t3tools/provider-core/server/textGenerationPolicy";
 
 const EARLIER_CONTENT_TRUNCATION_MARKER = "[Earlier content truncated]\n\n";
+
+function escapeTranslationTags(text: string) {
+  return text.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+export function buildTranslationPrompt({
+  text,
+  context,
+  targetLanguage,
+  prompt,
+}: TranslateTextInput & { prompt: string }) {
+  const sentence = context?.trim();
+  const hasContext = sentence && sentence !== text.trim();
+  const template = hasContext
+    ? prompt
+    : prompt.replace(/<context>\s*\{context\}\s*<\/context>(?:\r?\n)?/g, "");
+  const values: Record<string, string> = {
+    [TRANSLATION_SELECTION_PLACEHOLDER]: escapeTranslationTags(text),
+    [TRANSLATION_CONTEXT_PLACEHOLDER]: hasContext ? escapeTranslationTags(sentence) : "",
+    [TRANSLATION_LANGUAGE_PLACEHOLDER]:
+      targetLanguage === "zh"
+        ? "Simplified Chinese"
+        : (new Intl.DisplayNames(["en"], { type: "language" }).of(targetLanguage) ??
+          targetLanguage),
+  };
+  return {
+    prompt: template.replace(/\{[a-z]+\}/g, (token) => values[token] ?? token),
+    outputSchema: Schema.Struct({ translation: Schema.String }),
+  };
+}
 
 function policyInstruction(
   instruction: string | undefined,

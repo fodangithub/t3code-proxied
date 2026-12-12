@@ -1090,6 +1090,20 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("generated thread titles source control content default provider")],
   },
   {
+    id: "translation-model",
+    title: msg("Translation model"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("translate selection provider")],
+  },
+  {
+    id: "translation-prompt",
+    title: msg("Translation prompt"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("translate selection instructions")],
+  },
+  {
     id: "prompt-suggestions",
     title: msg("Suggest next prompt"),
     to: "/settings/threads",

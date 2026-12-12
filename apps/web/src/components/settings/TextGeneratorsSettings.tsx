@@ -264,6 +264,7 @@ const STEPS = [msg({ context: "wizard step" })`Connect`, msg("Use it")] as const
 /** Text tasks a generator can write, in the order the settings pages show them. */
 const TASKS = [
   { key: "textGenerationModelSelection", label: msg("Thread titles and other generated text") },
+  { key: "translationModelSelection", label: msg("Translation") },
   {
     key: "sourceControlWriterModelSelection",
     label: msg("Commit messages, pull requests, and branch names"),
@@ -299,6 +300,8 @@ function TextGeneratorWizard({
   const messages = useMessages();
   const gt = useGT();
   const formId = useId();
+  const supportsTranslation =
+    useServerConfigs().get(environmentId)?.environment.capabilities.textTranslation === true;
   const existing = editing === "new" ? null : editing.config;
   const [step, setStep] = useState(0);
   const [preset, setPreset] = useState(TEXT_GENERATOR_PRESETS[0]!);
@@ -523,7 +526,9 @@ function TextGeneratorWizard({
               </p>
               {/* One grid for all rows, so pickers and Test buttons line up in columns. */}
               <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-4">
-                {TASKS.map((task) => (
+                {TASKS.filter(
+                  (task) => task.key !== "translationModelSelection" || supportsTranslation,
+                ).map((task) => (
                   <TextGenerationTaskPicker
                     key={task.key}
                     environmentId={environmentId}
@@ -582,7 +587,7 @@ function TextGenerationTaskPicker({
   const settings = useEnvironmentSettings(environmentId);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const own = settings[settingKey];
-  // Source control and voice follow the text generation model until they get their own.
+  // Tasks without their own model follow the text generation model.
   const selection = own ?? settings.textGenerationModelSelection;
   const targets = useTextGenerationTargets({
     environmentId,

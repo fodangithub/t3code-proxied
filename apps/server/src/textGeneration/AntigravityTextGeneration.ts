@@ -292,12 +292,15 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
               prompt: [
                 {
                   type: "text",
-                  text: [
-                    "Use only the input below. Do not use tools, read or write files, run commands, or ask questions.",
-                    "Return only the requested JSON object.",
-                    "",
-                    input.prompt,
-                  ].join("\n"),
+                  text:
+                    operation === "generateTranslation"
+                      ? input.prompt
+                      : [
+                          "Use only the input below. Do not use tools, read or write files, run commands, or ask questions.",
+                          "Return only the requested JSON object.",
+                          "",
+                          input.prompt,
+                        ].join("\n"),
                 },
               ],
             });

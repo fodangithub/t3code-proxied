@@ -403,6 +403,7 @@ import {
   OtlpEndpointCheckResult,
   ProxyCheckInput,
   ProxyCheckResult,
+  TranslateTextInput,
   ServerConfig,
   ServerProviderUpdateError,
   ServerProviderUpdateInput,
@@ -677,6 +678,7 @@ export const WS_METHODS = {
   serverRetryResourceTelemetry: "server.retryResourceTelemetry",
   serverCheckOtlpEndpoint: "server.checkOtlpEndpoint",
   serverCheckProxy: "server.checkProxy",
+  serverTranslateText: "server.translateText",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
@@ -1306,6 +1308,12 @@ const WsServerCheckProxyRpc = Rpc.make(WS_METHODS.serverCheckProxy, {
   payload: ProxyCheckInput,
   success: ProxyCheckResult,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerTranslateTextRpc = Rpc.make(WS_METHODS.serverTranslateText, {
+  payload: TranslateTextInput,
+  success: Schema.Struct({ translation: TrimmedNonEmptyString }),
+  error: Schema.Union([TextGeneratorError, EnvironmentAuthorizationError]),
 });
 
 const WsServerListTextGeneratorModelsRpc = Rpc.make(WS_METHODS.serverListTextGeneratorModels, {
@@ -2789,6 +2797,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRetryResourceTelemetryRpc,
   WsServerCheckOtlpEndpointRpc,
   WsServerCheckProxyRpc,
+  WsServerTranslateTextRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,

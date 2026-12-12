@@ -221,6 +221,7 @@ describe("captureAssistantTextSelection", () => {
 
       expect(captured?.source).toBe(source);
       expect(captured?.selector).toEqual(selector(quote.data));
+      expect(captured?.getSentenceContext()).toBeUndefined();
       expect(captured?.range.endContainer).toBe(quote);
       expect(captured?.range.endOffset).toBe(quote.length);
       expect(selection.getRangeAt(0).endContainer).toBe(end[0]);
@@ -270,6 +271,30 @@ describe("captureAssistantTextSelection", () => {
     expect(capture(source, nativeSelection([source, 3], [code, code.length]))?.selector.text).toBe(
       code.data,
     );
+  });
+
+  it("limits translation context to the sentences touched by the selection across markup", () => {
+    const first = textNode("A bank account. We sat on the ");
+    const word = textNode("bank");
+    const last = textNode(" of the river. 天黑了。回家吧！");
+    const source = assistantSource(
+      new SelectionNode("P").append(
+        first,
+        new SelectionNode("EM").append(word),
+        new SelectionNode("BUTTON").append(textNode("Copy")),
+        last,
+      ),
+    );
+    const single = capture(source, nativeSelection([word, 0], [last, 1]));
+    expect(single?.selector.text).toBe("bank ");
+    expect(single?.getSentenceContext()).toBe("We sat on the bank of the river.");
+    const multiple = capture(
+      source,
+      nativeSelection([word, 2], [last, last.data.indexOf("黑")], true),
+    );
+    expect(multiple?.getSentenceContext()).toBe("We sat on the bank of the river. 天黑了。");
+    const complete = capture(source, nativeSelection([first, 0], [last, last.length]));
+    expect(complete?.getSentenceContext()).toBeUndefined();
   });
 });
 

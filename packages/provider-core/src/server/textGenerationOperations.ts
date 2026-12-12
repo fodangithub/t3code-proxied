@@ -13,6 +13,7 @@ import {
   buildPrContentPrompt,
   buildReviewGuidePrompt,
   buildThreadTitlePrompt,
+  buildTranslationPrompt,
 } from "./textGenerationPrompts.ts";
 import {
   sanitizeCommitSubject,
@@ -87,13 +88,21 @@ export const timeoutResponse =
         );
   };
 
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
+
 export const decodeJsonReply = <S extends Schema.Top>(
   request: Pick<Request<S>, "operation" | "outputSchema">,
   provider: string,
   text: string,
 ) => {
-  const decodeOutput = Schema.decodeEffect(Schema.fromJsonString(request.outputSchema));
-  return decodeOutput(extractJsonObject(text)).pipe(
+  // A translation template can ask for any text, including code containing JSON.
+  const reply =
+    request.operation === "generateTranslation"
+      ? Effect.succeed({ translation: text })
+      : decodeJson(extractJsonObject(text));
+  const decodeOutput = Schema.decodeEffect(request.outputSchema);
+  return reply.pipe(
+    Effect.flatMap(decodeOutput),
     Effect.mapError(
       (cause) =>
         new TextGenerationError({
@@ -219,6 +228,17 @@ export function fromRunner(
     };
   });
 
+  const generateTranslation: ProviderTextGeneration["generateTranslation"] = Effect.fn(
+    `${name}.generateTranslation`,
+  )(function (input) {
+    return run({
+      operation: "generateTranslation",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildTranslationPrompt(input),
+    });
+  });
+
   const generateTranscriptionPostProcessing: ProviderTextGeneration["generateTranscriptionPostProcessing"] =
     Effect.fn(`${name}.generateTranscriptionPostProcessing`)(function* (input) {
       return yield* run({
@@ -250,6 +270,7 @@ export function fromRunner(
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
+    generateTranslation,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 }

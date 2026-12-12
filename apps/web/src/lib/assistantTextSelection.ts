@@ -1,4 +1,4 @@
-import { type AssistantCitation } from "@t3tools/contracts";
+import { TRANSLATION_CONTEXT_MAX_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 
 import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "../markdown-clipboard";
 
@@ -133,10 +133,19 @@ function selectedTextBoundary(range: Range, node: Node, last: boolean): Text | n
   return null;
 }
 
-export function captureAssistantTextSelection(
-  viewport: HTMLElement,
-  selection: Selection | null,
-): { source: HTMLElement; selector: AssistantTextSelector; range: Range } | null {
+function selectedSentences(text: string, start: number, selection: string) {
+  const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(text);
+  // A double-click can include whitespace belonging to a different sentence.
+  const first = sentences.containing(start + selection.length - selection.trimStart().length);
+  const last = sentences.containing(start + selection.trimEnd().length - 1);
+  if (!first || !last) return undefined;
+  const context = text.slice(first.index, last.index + last.segment.length).trim();
+  return context.length <= TRANSLATION_CONTEXT_MAX_LENGTH && context !== selection.trim()
+    ? context
+    : undefined;
+}
+
+export function captureAssistantTextSelection(viewport: HTMLElement, selection: Selection | null) {
   if (selection === null || selection.isCollapsed || selection.rangeCount !== 1) return null;
   const range = selection.getRangeAt(0).cloneRange();
   const first = selectedTextBoundary(range, range.commonAncestorContainer, false);
@@ -156,10 +165,10 @@ export function captureAssistantTextSelection(
   else range.setEnd(last, last === range.endContainer ? range.endOffset : last.length);
   if (!isUsableRange(source, range)) return null;
 
-  const stream = readAssistantText(source);
+  const { text, chunks } = readAssistantText(source);
   let rawStart: number | null = null;
   let rawEnd = 0;
-  for (const chunk of stream.chunks) {
+  for (const chunk of chunks) {
     if (!range.intersectsNode(chunk.node)) continue;
     const start = range.startContainer === chunk.node ? range.startOffset : 0;
     const end = range.endContainer === chunk.node ? range.endOffset : chunk.end - chunk.start;
@@ -168,8 +177,15 @@ export function captureAssistantTextSelection(
     rawEnd = chunk.start + end;
   }
   if (rawStart === null) return null;
-  const selector = createAssistantTextSelector(stream.text, rawStart, rawEnd);
-  return selector === null ? null : { source, selector, range };
+  const start = rawStart;
+  const selector = createAssistantTextSelector(text, start, rawEnd);
+  if (!selector) return null;
+  return {
+    source,
+    selector,
+    range,
+    getSentenceContext: () => selectedSentences(text, start, selector.text),
+  };
 }
 
 /** How much of a response a reply carries: enough to recognise it, not to resend it. */
