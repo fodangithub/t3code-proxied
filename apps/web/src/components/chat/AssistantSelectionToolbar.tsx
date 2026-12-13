@@ -5,7 +5,6 @@ import {
   TRANSLATION_CONTEXT_PLACEHOLDER,
   type AssistantCitation,
   type ScopedThreadRef,
-  type TranslateTextInput,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { LanguagesIcon, MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
@@ -25,11 +24,10 @@ import {
 } from "~/lib/selectionActions";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "~/state/server";
-import { useAtomCommand } from "~/state/use-atom-command";
+import { useSelectionTranslator } from "~/selectionTranslationStore";
 import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
-import { SelectionTranslation, type TranslationResult } from "./SelectionTranslation";
 
 export function AssistantSelectionToolbar({
   viewport,
@@ -60,38 +58,22 @@ export function AssistantSelectionToolbar({
     >;
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
-  const [language, setLanguage] = useState<TranslateTextInput["targetLanguage"]>("zh");
-  const [translation, setTranslation] = useState<TranslationResult | null>(null);
-  const requestRef = useRef<AbortController | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { environmentId, threadId } = threadRef;
-  const canTranslate = useAtomValue(serverEnvironment.translateText.permissionAtom(environmentId));
-  const supportsTranslation = useAtomValue(
-    serverEnvironment.configValueAtom(environmentId),
-    (config) => config?.environment.capabilities.textTranslation === true,
-  );
+  const translate = useSelectionTranslator(threadRef);
   const usesContext = useAtomValue(serverEnvironment.configValueAtom(environmentId), (config) =>
     config?.settings.translationPrompt.includes(TRANSLATION_CONTEXT_PLACEHOLDER),
   );
-  const showTranslate = canTranslate && supportsTranslation;
-  const translateText = useAtomCommand(serverEnvironment.translateText, { reportFailure: false });
   const gt = useGT();
   const view = useOwnerWindow();
   const portalContainer = usePortalContainer();
-  const clearSelection = () => {
-    requestRef.current?.abort();
-    requestRef.current = null;
-    setTranslation(null);
-    setSelection(null);
-  };
-  const clear = useEffectEvent(clearSelection);
   const dismiss = () => {
     actionsRef.current?.cancel();
-    clearSelection();
+    setSelection(null);
   };
   const cite = () => {
     if (!selection || !onCite?.(selection.citation, selection.sourceAnchor)) return;
@@ -102,7 +84,6 @@ export function AssistantSelectionToolbar({
     const toolbar = toolbarRef.current;
     if (!toolbar || event.isComposing || event.defaultPrevented) return;
     if (
-      !translation &&
       selection &&
       onCite &&
       selection.citation.text.length <= ASSISTANT_CITATION_MAX_TEXT_LENGTH
@@ -161,6 +142,7 @@ export function AssistantSelectionToolbar({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
   useEffect(() => {
     if (!viewport) return;
+    const clear = () => setSelection(null);
     const update = () => {
       const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
@@ -262,29 +244,12 @@ export function AssistantSelectionToolbar({
 
   if (!selection || hiddenThread) return null;
   const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
-  const translate = async (targetLanguage: TranslateTextInput["targetLanguage"]) => {
-    if (tooLong || !showTranslate) return;
-    actionsRef.current?.cancel();
-    // Keep focus in the popup when Translate is replaced or the copy button becomes disabled.
-    if (!translation) toolbarRef.current?.focus({ preventScroll: true });
-    requestRef.current?.abort();
-    const request = new AbortController();
-    requestRef.current = request;
-    setLanguage(targetLanguage);
-    setTranslation({ status: "loading" });
-    const text = selection.citation.text;
+  const translateSelection = () => {
+    if (tooLong || !translate) return;
     const context = usesContext ? selection.getSentenceContext() : undefined;
-    const result = await translateText(
-      { environmentId, input: { text, targetLanguage, ...(context ? { context } : {}) } },
-      { signal: request.signal },
-    );
-    if (request.signal.aborted) return;
-    requestRef.current = null;
-    setTranslation(
-      result._tag === "Success"
-        ? { status: "ready", text: result.value.translation }
-        : { status: "failed" },
-    );
+    void translate({ text: selection.citation.text, ...(context ? { context } : {}) });
+    view.getSelection()?.removeAllRanges();
+    dismiss();
   };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
@@ -303,16 +268,12 @@ export function AssistantSelectionToolbar({
   return createPortal(
     <div
       ref={toolbarRef}
-      data-assistant-cite-action={
-        translation || !onCite ? undefined : tooLong ? "disabled" : "enabled"
-      }
-      role={translation ? "dialog" : "toolbar"}
+      data-assistant-cite-action={!onCite ? undefined : tooLong ? "disabled" : "enabled"}
+      role="toolbar"
       tabIndex={-1}
-      aria-label={translation ? gt`Translation` : gt`Selection actions`}
+      aria-label={gt`Selection actions`}
       className="fixed z-50 flex flex-wrap gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
-      onPointerDown={(event) => {
-        if (!translation) event.preventDefault();
-      }}
+      onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) {
@@ -321,20 +282,13 @@ export function AssistantSelectionToolbar({
         }
       }}
     >
-      {translation ? (
-        <SelectionTranslation
-          result={translation}
-          language={language}
-          onTranslate={translate}
-          onClose={dismiss}
-        />
-      ) : onCite && showTranslate ? (
+      {onCite && translate ? (
         <Button
           type="button"
           size="sm"
           variant="ghost"
           disabled={tooLong}
-          onClick={() => void translate(language)}
+          onClick={translateSelection}
         >
           <LanguagesIcon aria-hidden="true" />
           {tooLong ? gt`Shorten selection` : gt`Translate`}
@@ -354,13 +308,13 @@ export function AssistantSelectionToolbar({
             : gt({ context: "verb, button that quotes the selected text" })`Cite`}
         </Button>
       ) : null}
-      {!translation && onAskInSideChat ? (
+      {onAskInSideChat ? (
         <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
           <MessagesSquareIcon aria-hidden="true" />
           {gt`Ask in side chat`}
         </Button>
       ) : null}
-      {!translation && readable ? (
+      {readable ? (
         <Button type="button" size="sm" variant="ghost" onClick={read}>
           <Volume2Icon aria-hidden="true" />
           {gt`Read from here`}

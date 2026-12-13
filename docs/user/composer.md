@@ -74,9 +74,11 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 
 ## Translate selected text
 
-On web and desktop, select up to 8,000 characters in an assistant response or an expanded proposed plan and click **Translate**. The translation opens beside the selection in Simplified Chinese. Choose another language in the popup to translate the same passage again. The popup displays formatted Markdown. **Copy translation** copies the Markdown source. Press `Escape` to close the popup.
+On web and desktop, select up to 8,000 characters in an assistant response or an expanded proposed plan and click **Translate**. A card opens in the upper-right corner of the chat. You can keep reading, scroll, or translate another passage while you wait. Each translation has its own card.
 
-T3 Code sends the translation prompt to the model only when you click **Translate** or choose another language. The result stays out of your draft and chat history.
+The first translation uses Simplified Chinese. Choose another language on a card to translate that passage again and use that language for new translations in the thread. **Copy translation** copies the Markdown source.
+
+Double-click the card header or background, click **×**, or press `Escape` while the card has focus to close it. Closing a pending card cancels its request. Open cards stay with the thread until you close them or reload the app. Translations stay out of your draft and chat history.
 
 In **Settings → Threads → Translation**, choose a **Translation model** for the environment. You can use a different provider or model from the one that generates thread titles. Reset the translation model to follow **Text generation** again.
 
@@ -84,7 +86,7 @@ In **Settings → Threads → Translation**, choose a **Translation model** for 
 
 - `{selection}` is the text you highlighted.
 - `{context}` includes the complete sentences touched by your selection. It stays empty when you select whole sentences or paragraphs, or when the context exceeds 32,000 characters.
-- `{language}` is the target language in the popup.
+- `{language}` is the target language on the card.
 
 T3 Code omits `<context>{context}</context>` when there is no extra context. It escapes angle brackets in the inserted text so a tag in the passage cannot close a prompt block.
 
