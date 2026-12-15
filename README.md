@@ -30,6 +30,7 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 ## What is added to original T3 Code
 
 - **Global proxy settings.** Set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` under **Settings → Maintenance** for each environment. T3 applies them to updates, provider probes, agent processes it starts, Git commands, and new terminals. Provider-specific variables take precedence. An empty value disables that variable for the provider. Remove the override to inherit the global value again.
+- **Text translation.** Translate selected text from an agent response in a Markdown popup.
 - **Command escape patterns.** Add glob patterns (such as `git commit *` or `gh`) to skip proxy injection for matching commands while keeping their host environment intact.
 - **NOTHING ELSE IS CHANGED.**
 
