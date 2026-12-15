@@ -11,9 +11,11 @@ T3 Code detects your installed version automatically. OpenCode 1.x has **Limited
 
 ## Local or external server
 
+With **Server URL** empty, the OpenCode server that makes model requests inherits your environment's global proxy settings. If you supply a server URL for a server T3 Code does not manage, configure the proxy on that server; for an OpenCode background service, follow the [OpenCode service proxy instructions](https://opencode.ai/docs/network/#service). Changing the service environment stops the running service, so let active turns finish first.
+
 - **Managed local server** (default): Leave **Server URL** empty. Uses your configured password, `OPENCODE_SERVER_PASSWORD`, or a generated password.
 - **External server**: Set **Server URL** and password in provider settings (does not forward local `OPENCODE_SERVER_PASSWORD`).
-- **Updating a local service**: When **Server URL** points to a local OpenCode background service (using its exact host/port—`127.0.0.1` for `0.0.0.0`, `[::1]` for `[::]`, not `localhost`), T3 Code upgrades the CLI and restarts the service (interrupting active turns; configure service env vars with `opencode service set env <name> <value>`). Other external servers must be restarted manually.
+- **Updating a local service**: When **Server URL** points to a local OpenCode background service (using its exact host/port—`127.0.0.1` for `0.0.0.0`, `[::1]` for `[::]`, not `localhost`), T3 Code upgrades the CLI and restarts the service (interrupting active turns). For proxy changes, T3 Code waits for its sessions to drain and passes the new settings to the replacement process. Your saved service settings remain intact and apply again when you disable the Global Proxy. The restart can still interrupt other apps that share this service. Other external servers must be configured and restarted manually.
 
 ## Compaction, approvals, and catalog refresh
 

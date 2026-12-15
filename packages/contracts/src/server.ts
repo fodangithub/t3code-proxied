@@ -15,6 +15,7 @@ import {
   NonNegativeInt,
   PositiveInt,
   ProjectId,
+  ProviderSessionId,
   ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
@@ -1516,6 +1517,33 @@ export const ServerLifecycleStreamEvent = Schema.Union([
   ServerLifecycleStreamLegacyThreadMigrationEvent,
 ]);
 export type ServerLifecycleStreamEvent = typeof ServerLifecycleStreamEvent.Type;
+
+/** A live session whose process cannot take a proxy change by itself, so restarting it is the user's call. */
+export const ProxyRestartPrompt = Schema.Struct({
+  promptId: TrimmedNonEmptyString,
+  providerSessionId: ProviderSessionId,
+  providerInstanceId: ProviderInstanceId,
+  threadIds: Schema.Array(ThreadId),
+  requestedAt: IsoDateTime,
+});
+export type ProxyRestartPrompt = typeof ProxyRestartPrompt.Type;
+
+export const ProxyRestartPromptsSnapshot = Schema.Struct({
+  version: Schema.Literal(1),
+  prompts: Schema.Array(ProxyRestartPrompt),
+});
+export type ProxyRestartPromptsSnapshot = typeof ProxyRestartPromptsSnapshot.Type;
+
+export const ProxyRestartPromptAnswerInput = Schema.Struct({
+  promptId: TrimmedNonEmptyString,
+  restart: Schema.Boolean,
+});
+export type ProxyRestartPromptAnswerInput = typeof ProxyRestartPromptAnswerInput.Type;
+
+export const ProxyRestartPromptAnswerResult = Schema.Struct({
+  answered: Schema.Boolean,
+});
+export type ProxyRestartPromptAnswerResult = typeof ProxyRestartPromptAnswerResult.Type;
 
 export const ServerProviderUpdatedPayload = Schema.Struct({
   providers: ServerProviders,

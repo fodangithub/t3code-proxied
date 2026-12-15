@@ -23,7 +23,7 @@ import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
-import { applyLiveGlobalProxyToChildEnv, LiveGlobalProxyRef } from "../proxy/GlobalProxy.ts";
+import { LiveGlobalProxyRef } from "../proxy/GlobalProxy.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
   query as claudeQuery,
@@ -51,6 +51,7 @@ import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
   claudeSignedOutMessage,
   hasClaudeManagedMcpConfig,
+  claudeProxyEnvironment,
   makeClaudeEnvironment,
 } from "./Drivers/ClaudeHome.ts";
 import {
@@ -597,14 +598,17 @@ const probeClaudeCapabilities = (
     const hostEnvironment = yield* HostProcess.Environment;
     const proxyRef = yield* LiveGlobalProxyRef;
     const currentProxy = proxyRef === undefined ? undefined : yield* Ref.get(proxyRef);
-    const probeEnvironment = applyLiveGlobalProxyToChildEnv({
-      env: claudeEnvironment,
-      command: executablePath,
-      args: [],
-      proxy: currentProxy,
-      hostEnv: hostEnvironment,
-      platform,
-    });
+    const probeEnvironment = claudeProxyEnvironment(
+      {
+        env: claudeEnvironment,
+        command: executablePath,
+        args: [],
+        proxy: currentProxy,
+        hostEnv: hostEnvironment,
+        platform,
+      },
+      launchAuthEnv.ANTHROPIC_BASE_URL,
+    );
     const spawnVia =
       platform === "win32"
         ? "launcher-thread"

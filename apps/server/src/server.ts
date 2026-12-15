@@ -21,17 +21,23 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_PROXY_SETTINGS,
+  type ProviderInstanceId,
+  type ProxySettings,
   EnvironmentHttpApi,
   type RepositoryIdentity,
 } from "@t3tools/contracts";
+import { applyGlobalProxyEnv } from "@t3tools/shared/proxy";
+import * as Equal from "effect/Equal";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -163,6 +169,7 @@ import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapterRegistry from "./orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderUsageLimitsIngestion from "./provider/ProviderUsageLimitsIngestion.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
@@ -404,9 +411,12 @@ const layerRelayClient = Layer.unwrap(
   }),
 ).pipe(Layer.provide(ManagedPolicy.layer));
 
-// NodeServices and NodeHttpServer each output Node's own spawner and file system, so each is
-// followed by these.
 const layerSpawner = SpawnWorker.layerServer.pipe(Layer.provide(NodeServices.layer));
+// Both NodeServices and NodeHttpServer export a spawner. Reinstall the same wrapped launcher
+// after each so provider adapters and ProcessRunner see identical proxy settings.
+const layerServerLauncher = GlobalProxy.layerProxySpawner.pipe(
+  Layer.provideMerge(ProcessLauncher.layerServer),
+);
 const layerFileSystem = AsarSafeFileSystem.layer.pipe(Layer.provide(NodeServices.layer));
 
 const layerHttpServer = Layer.unwrap(
@@ -448,14 +458,12 @@ const layerHttpServer = Layer.unwrap(
       },
     ).pipe(Layer.merge(layerSpawner), Layer.merge(layerFileSystem));
   }),
-).pipe(
-  Layer.provide(ManagedPolicy.layer),
-  // NodeHttpServer.layer also outputs NodeServices, whose spawner would shadow the wrapped one.
-  (layer) => ProcessLauncher.layerServer.pipe(Layer.provideMerge(layer)),
+).pipe(Layer.provide(ManagedPolicy.layer), (layer) =>
+  layerServerLauncher.pipe(Layer.provideMerge(layer)),
 );
 
 const layerPlatformServices = DocumentText.layer.pipe(
-  Layer.provideMerge(ProcessLauncher.layerServer),
+  Layer.provideMerge(layerServerLauncher),
   Layer.provideMerge(
     Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, layerSpawner, layerFileSystem),
   ),
@@ -830,13 +838,77 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Effect.gen(function* () {
       const providers = yield* ProviderRegistry.ProviderRegistry;
       const usageLimits = yield* UsageLimitSources.UsageLimitSources;
-      const layer = GlobalProxy.layer(() =>
-        Effect.all(
-          [providers.refresh().pipe(Effect.ignore), usageLimits.refresh.pipe(Effect.ignore)],
-          { concurrency: "unbounded", discard: true },
+      const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+      const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      // Concurrent refreshes join the same probe. Apply settings immediately and retain one
+      // follow-up probe for changes that arrive while the old proxy is still being tried.
+      const refresh = yield* Queue.sliding<void>(1);
+      yield* Stream.fromQueue(refresh).pipe(
+        Stream.runForEach(() =>
+          Effect.all(
+            [providers.refresh().pipe(Effect.ignore), usageLimits.refresh.pipe(Effect.ignore)],
+            { concurrency: "unbounded", discard: true },
+          ),
         ),
+        Effect.forkScoped,
       );
-      yield* Layer.build(layer);
+      const platform = yield* HostProcess.Platform;
+      const scheduled = new Map<string, NodeJS.ProcessEnv>();
+      const syncProxy = Effect.fn("Server.syncProviderProxy")(function* (
+        proxy: ProxySettings,
+        affects?: (id: ProviderInstanceId) => boolean,
+      ) {
+        const enabled = (yield* instances.listInstances).filter((instance) => instance.enabled);
+        const changed = enabled.filter(
+          (instance) => instance.proxyBackend === undefined && affects?.(instance.instanceId),
+        );
+        const ids = new Set(changed.map((instance) => instance.instanceId));
+        const groups = Map.groupBy(enabled, (instance) => instance.proxyBackend?.key);
+        for (const key of scheduled.keys()) if (!groups.has(key)) scheduled.delete(key);
+        const backends = [];
+        for (const [key, group] of groups) {
+          const backend = group[0]?.proxyBackend;
+          if (!key || !backend) continue;
+          const next = applyGlobalProxyEnv(backend.overrides, proxy, {
+            platform,
+            command: backend.command,
+            args: backend.args,
+            explicitOverrideNames: Object.keys(backend.overrides),
+          });
+          if (Equal.equals(scheduled.get(key) ?? {}, next)) continue;
+          scheduled.set(key, next);
+          const instanceIds = group.map((instance) => instance.instanceId);
+          for (const id of instanceIds) ids.add(id);
+          backends.push({
+            instanceIds,
+            restart: Effect.gen(function* () {
+              const owner = yield* instances.getInstance(group[0]!.instanceId);
+              if (!owner?.enabled || owner.proxyBackend !== backend) return true;
+              return yield* backend.restart(proxy);
+            }),
+          });
+        }
+        if (ids.size === 0 && !affects) return;
+        yield* Effect.forEach(
+          enabled.filter((instance) => ids.has(instance.instanceId)),
+          (instance) => instance.onProxyChanged?.() ?? Effect.void,
+          {
+            concurrency: "unbounded",
+            discard: true,
+          },
+        );
+        yield* sessions.onProxyChanged(ids, backends);
+        yield* Queue.offer(refresh, undefined);
+      });
+      const layer = GlobalProxy.layer((affects, proxy) => syncProxy(proxy, affects));
+      const proxy = Context.get(yield* Layer.build(layer), GlobalProxy.GlobalProxy);
+      const changes = yield* instances.subscribeChanges;
+      // An early daemon restart can finish before the settings watcher sees the next change.
+      const ready = (yield* ServerSettings.ServerSettingsService).ready.pipe(Effect.ignore);
+      yield* Stream.concat(Stream.fromEffect(ready), Stream.fromSubscription(changes)).pipe(
+        Stream.runForEach(() => proxy.get.pipe(Effect.flatMap((settings) => syncProxy(settings)))),
+        Effect.forkScoped,
+      );
     }),
   ),
   layerProviderInstallationRefresh,
@@ -1467,11 +1539,7 @@ const layerMakeServer = Layer.unwrap(
 export const runServer = Layer.launch(
   // For the layers above whose spawner requirement is not met by one of them.
   layerMakeServer.pipe(
-    Layer.provide(
-      GlobalProxy.layerProxySpawner.pipe(
-        Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
-      ),
-    ),
+    Layer.provide(layerServerLauncher.pipe(Layer.provide(layerSpawner))),
     Layer.provide(Layer.effect(GlobalProxy.LiveGlobalProxyRef, Ref.make(DEFAULT_PROXY_SETTINGS))),
   ),
 );

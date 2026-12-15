@@ -4,6 +4,7 @@ import {
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import { CursorSettings } from "../settings.ts";
+import { explicitProxyEnvironment } from "@t3tools/shared/proxy";
 import type { SDKModel } from "@cursor/sdk";
 import * as Effect from "effect/Effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -183,7 +184,11 @@ export const CursorDriver: ProviderDriver<
             Effect.flatMap((apiKey) =>
               Effect.acquireRelease(
                 sdkRunner
-                  .open({ ...input, options: { ...input.options, apiKey } })
+                  .open({
+                    ...input,
+                    proxyEnv: explicitProxyEnvironment(processEnv),
+                    options: { ...input.options, apiKey },
+                  })
                   .pipe(
                     Effect.flatMap((session) =>
                       Effect.cached(session.close).pipe(

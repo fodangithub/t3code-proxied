@@ -4653,6 +4653,10 @@ export const layerWsRpc = (
               return Stream.concat(rpcInitialItems(snapshotEvents), liveEvents);
             }),
           ),
+        [WS_METHODS.subscribeProxyRestartPrompts]: () =>
+          providerSessionManager.subscribeProxyRestartPrompts(),
+        [WS_METHODS.providerAnswerProxyRestartPrompt]: (input) =>
+          providerSessionManager.answerProxyRestartPrompt(input),
         [WS_METHODS.subscribeAuthAccess]: (_input) =>
           Stream.unwrap(
             Effect.gen(function* () {

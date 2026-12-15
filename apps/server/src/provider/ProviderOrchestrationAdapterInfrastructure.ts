@@ -1,11 +1,13 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ClaudeAdapterV2 from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as CodexAdapterV2 from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as ProviderProcesses from "../process/providerProcesses.ts";
+import * as GlobalProxy from "../proxy/GlobalProxy.ts";
 import type * as CursorAgentSdk from "@t3tools/provider-cursor/server/CursorAgentSdk";
 import * as CursorAgentSdkProcessRunner from "@t3tools/provider-cursor/server/CursorAgentSdkProcessRunner";
 import * as CursorSdk from "@t3tools/provider-cursor/server/CursorSdk";
@@ -43,6 +45,7 @@ const resolveCursorWorkerLaunch = Effect.gen(function* () {
   const command = yield* HostProcess.ExecutablePath;
   const isExecutable = yield* HostProcess.IsExecutable;
   const providerProcesses = yield* ProviderProcesses.ProviderProcesses;
+  const proxy = yield* GlobalProxy.LiveGlobalProxyRef;
   // In a bundle import.meta.url is bin.mjs; development and tests use this source module.
   const entry = yield* path
     .fromFileUrl(
@@ -51,6 +54,7 @@ const resolveCursorWorkerLaunch = Effect.gen(function* () {
     .pipe(Effect.orDie);
   return {
     command,
+    ...(proxy === undefined ? {} : { proxy: yield* Ref.get(proxy) }),
     args: [...(isExecutable ? [] : [entry]), "__cursor-sdk-worker"],
     ...(providerProcesses.register === undefined
       ? {}

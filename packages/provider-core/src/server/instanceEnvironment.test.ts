@@ -6,6 +6,7 @@ import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { detectExplicitProxyOverrideNames } from "@t3tools/shared/proxy";
 
 import {
   mergeProviderInstanceEnvironment,
@@ -159,6 +160,7 @@ describe("mergeProviderInstanceEnvironment", () => {
 
   it.effect("replaces every inherited spelling of a name on Windows, and only there", () =>
     Effect.gen(function* () {
+      const path = yield* Path.Path;
       const merge = (platform: NodeJS.Platform) =>
         mergeProviderInstanceEnvironment(
           [{ name: "Https_Proxy", value: "http://gateway", sensitive: false }],
@@ -173,15 +175,22 @@ describe("mergeProviderInstanceEnvironment", () => {
           Effect.provideService(HostProcess.Platform, "win32"),
           Effect.provideService(HostProcess.HomeDirectory, "/home/ada"),
         ),
-      ).toEqual({ CODEX_HOME: "/home/ada/corp" });
+      ).toEqual({ CODEX_HOME: path.join("/home/ada", "corp") });
       // Upper case sorts first, so it also wins where a spawn merges the parent environment back.
-      expect(yield* merge("win32")).toEqual({ HTTPS_PROXY: "http://gateway", PATH: "/bin" });
-      expect(yield* merge("linux")).toEqual({
+      const windows = yield* merge("win32");
+      expect(Object.fromEntries(Object.entries(windows))).toEqual({
+        HTTPS_PROXY: "http://gateway",
+        PATH: "/bin",
+      });
+      expect(detectExplicitProxyOverrideNames({ ...windows }, windows, false)).toEqual([
+        "HTTPS_PROXY",
+      ]);
+      expect(Object.fromEntries(Object.entries(yield* merge("linux")))).toEqual({
         HTTPS_PROXY: "http://mine",
         Https_Proxy: "http://gateway",
         PATH: "/bin",
       });
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 

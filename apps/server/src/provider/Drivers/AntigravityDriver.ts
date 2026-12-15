@@ -1302,6 +1302,7 @@ export const AntigravityDriver: ProviderDriver<
       textGeneration,
       auth: authFlow.controller,
       invalidateCaches: installation.invalidateUpdateCheck,
+      onProxyChanged: () => installation.invalidateUpdateCheck,
       refreshModels,
     } satisfies ProviderInstance;
   }),

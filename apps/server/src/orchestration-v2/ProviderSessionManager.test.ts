@@ -1453,6 +1453,251 @@ it.effect.each([
     }),
 );
 
+it.effect("a proxy change drains active work before reopening a resumable session", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadId = ThreadId.make("thread-proxy-change");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      const now = yield* DateTime.now;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      const original = yield* open;
+      const changed = new Set([modelSelection.instanceId]);
+      yield* manager.onProxyChanged(new Set());
+      assert.strictEqual(yield* open, original);
+      const providerThread = makeProviderThread({
+        idAllocator,
+        threadId,
+        providerSessionId,
+        now,
+        nativeThreadId: "native-proxy-change",
+      });
+      const restarts = yield* Ref.make(0);
+      const restart = Ref.updateAndGet(restarts, (n) => n + 1).pipe(Effect.as(true));
+      yield* manager.holdForTurnStart(
+        { providerSessionId, providerThreadId: providerThread.id, runOrdinal: 1 },
+        manager.onProxyChanged(changed, [{ instanceIds: [...changed], restart }]).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              assert.isTrue(yield* manager.isLive(providerSessionId));
+              assert.equal((yield* Ref.get(state)).closeCount, 0);
+              assert.equal(yield* Ref.get(restarts), 0);
+            }),
+          ),
+        ),
+      );
+      const replacement = yield* open;
+      assert.equal(yield* Ref.get(restarts), 1);
+      assert.notStrictEqual(replacement, original);
+      assert.strictEqual(yield* open, replacement);
+      yield* manager.onProxyChanged(changed);
+      assert.isFalse(yield* manager.isLive(providerSessionId));
+      assert.equal((yield* Ref.get(state)).closeCount, 2);
+    }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
+  }),
+);
+
+const currentProxyRestartPrompts = (
+  manager: ProviderSessionManager.ProviderSessionManagerV2["Service"],
+) =>
+  manager.subscribeProxyRestartPrompts().pipe(
+    Stream.runHead,
+    Effect.map((head) => Option.getOrThrow(head).prompts),
+  );
+
+it.effect("a failed backend restart stays pending until the next successful attempt", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadId = ThreadId.make("thread-proxy-retry");
+      const instanceId = modelSelection.instanceId;
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: instanceId,
+        threadId,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+        ],
+      });
+      const attempts = yield* Ref.make(0);
+      const restart = Ref.updateAndGet(attempts, (n) => n + 1).pipe(
+        Effect.map((attempt) => attempt === 3),
+      );
+      yield* manager.onProxyChanged(new Set([instanceId]), [
+        { instanceIds: [instanceId], restart },
+      ]);
+      const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      assert.equal((yield* Effect.flip(open))._tag, "ProviderSessionOpenError");
+      assert.equal((yield* Ref.get(state)).openCount, 0);
+      yield* open;
+      assert.equal(yield* Ref.get(attempts), 3);
+      assert.equal((yield* Ref.get(state)).openCount, 1);
+    }).pipe(Effect.provide(layerTest({ state })));
+  }),
+);
+
+it.effect("a proxy change during startup asks before restarting a session that cannot resume", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const started = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const beforeOpen = () =>
+      Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)));
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadId = ThreadId.make("thread-proxy-restart-keep");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+        ],
+      });
+      const opening = yield* manager
+        .open({ threadId, providerSessionId, modelSelection, runtimePolicy })
+        .pipe(Effect.forkScoped);
+      yield* Deferred.await(started);
+      const changed = new Set([modelSelection.instanceId]);
+      yield* manager.onProxyChanged(changed);
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(opening);
+      assert.lengthOf(yield* currentProxyRestartPrompts(manager), 1);
+      // A second change for the same session must not stack another question.
+      yield* manager.onProxyChanged(changed);
+
+      const prompts = yield* currentProxyRestartPrompts(manager);
+      assert.lengthOf(prompts, 1);
+      const prompt = prompts[0]!;
+      assert.strictEqual(prompt.providerSessionId, providerSessionId);
+      assert.strictEqual(prompt.providerInstanceId, modelSelection.instanceId);
+      assert.deepEqual(prompt.threadIds, [threadId]);
+      assert.isTrue(prompt.promptId.startsWith(`proxy-restart:${providerSessionId}:`));
+      assert.isTrue(yield* manager.isLive(providerSessionId));
+
+      const kept = yield* manager.answerProxyRestartPrompt({
+        promptId: prompt.promptId,
+        restart: false,
+      });
+      assert.deepEqual(kept, { answered: true });
+      assert.isTrue(yield* manager.isLive(providerSessionId));
+      assert.equal((yield* Ref.get(state)).closeCount, 0);
+      assert.lengthOf(yield* currentProxyRestartPrompts(manager), 0);
+
+      const again = yield* manager.answerProxyRestartPrompt({
+        promptId: prompt.promptId,
+        restart: false,
+      });
+      assert.deepEqual(again, { answered: false });
+    }).pipe(
+      Effect.provide(
+        layerTest({ state, beforeOpen, canResumeAfterRestart: false, idleTimeoutMs: 60_000 }),
+      ),
+    );
+  }),
+);
+
+it.effect("a confirmed proxy restart opens a fresh session without replaying a turn", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadId = ThreadId.make("thread-proxy-restart-force");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+        ],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      yield* manager.onProxyChanged(new Set([modelSelection.instanceId]));
+      const prompt = (yield* currentProxyRestartPrompts(manager))[0]!;
+
+      const restarted = yield* manager.answerProxyRestartPrompt({
+        promptId: prompt.promptId,
+        restart: true,
+      });
+      assert.deepEqual(restarted, { answered: true });
+      assert.isTrue(yield* manager.isLive(providerSessionId));
+      assert.equal((yield* Ref.get(state)).openCount, 2);
+      assert.equal((yield* Ref.get(state)).closeCount, 1);
+      assert.lengthOf(yield* currentProxyRestartPrompts(manager), 0);
+    }).pipe(
+      Effect.provide(layerTest({ state, canResumeAfterRestart: false, idleTimeoutMs: 60_000 })),
+    );
+  }),
+);
+
+it.effect("releasing a session drops its proxy restart prompt", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadId = ThreadId.make("thread-proxy-restart-dropped");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+        ],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      yield* manager.onProxyChanged(new Set([modelSelection.instanceId]));
+      assert.lengthOf(yield* currentProxyRestartPrompts(manager), 1);
+
+      // The idle release is the ordinary way a stale session ends without the user answering.
+      yield* TestClock.adjust("61 seconds");
+      assert.isFalse(yield* manager.isLive(providerSessionId));
+      assert.lengthOf(yield* currentProxyRestartPrompts(manager), 0);
+    }).pipe(
+      Effect.provide(layerTest({ state, canResumeAfterRestart: false, idleTimeoutMs: 60_000 })),
+    );
+  }),
+);
+
+it.effect("a proxy change does not ask about a resumable session", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadId = ThreadId.make("thread-proxy-restart-resumable");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+        ],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      yield* manager.onProxyChanged(new Set([modelSelection.instanceId]));
+      assert.lengthOf(yield* currentProxyRestartPrompts(manager), 0);
+    }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
+  }),
+);
+
 it.effect.each(["completed", "interrupted"] as const)(
   "ProviderSessionManagerV2 keeps a session while its baseline waits, then releases it (%s)",
   (outcome) =>

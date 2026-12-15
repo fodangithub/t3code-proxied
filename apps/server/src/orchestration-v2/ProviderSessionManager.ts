@@ -17,6 +17,9 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
+  ProviderSetupError,
+  type ProxyRestartPrompt,
+  type ProxyRestartPromptsSnapshot,
   type RunId,
   type ServerSettings as ServerSettingsValue,
   ThreadId,
@@ -259,6 +262,11 @@ export const ProviderSessionManagerV2Error = Schema.Union([
 ]);
 export type ProviderSessionManagerV2Error = typeof ProviderSessionManagerV2Error.Type;
 
+interface ProxyBackendRestart {
+  readonly instanceIds: ReadonlyArray<ProviderInstanceId>;
+  readonly restart: Effect.Effect<boolean>;
+}
+
 export interface ProviderSessionManagerV2Shape {
   readonly shutdown: Effect.Effect<void>;
   readonly open: (input: {
@@ -287,6 +295,17 @@ export interface ProviderSessionManagerV2Shape {
     ProviderSessionManagerV2Error
   >;
   readonly isLive: (providerSessionId: ProviderSessionId) => Effect.Effect<boolean>;
+  readonly onProxyChanged: (
+    instances: ReadonlySet<ProviderInstanceId>,
+    backends?: ReadonlyArray<ProxyBackendRestart>,
+  ) => Effect.Effect<void>;
+  /** Pending proxy-restart prompts; each event carries the whole list, starting with the current one. */
+  readonly subscribeProxyRestartPrompts: () => Stream.Stream<ProxyRestartPromptsSnapshot>;
+  /** An accepted restart creates a fresh session without replaying a turn. */
+  readonly answerProxyRestartPrompt: (input: {
+    readonly promptId: string;
+    readonly restart: boolean;
+  }) => Effect.Effect<{ readonly answered: boolean }, ProviderSetupError>;
   readonly close: (
     providerSessionId: ProviderSessionId,
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
@@ -362,6 +381,8 @@ export class ProviderSessionManagerV2 extends Context.Service<
 >()("t3/orchestration-v2/ProviderSessionManager/ProviderSessionManagerV2") {}
 
 interface LiveSessionEntry {
+  readonly modelSelection: ModelSelection;
+  readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly attachedThreadIds: ReadonlySet<ThreadId>;
   readonly loadedProviderThreadKeyByThread: ReadonlyMap<ThreadId, string>;
   /** Scope revocation to recorded credential ids so superseded sessions cannot revoke replacements opened before detach. */
@@ -684,6 +705,49 @@ export const layerWithOptions = (
       const nextSubscriberId = yield* Ref.make(0);
       const sessionOpen = yield* KeyedLock.make<ProviderSessionId>();
       const openGenerations = yield* Ref.make(0);
+      const proxyChangedThrough = new Map<ProviderInstanceId, number>();
+      const pendingRestarts = new Map<ProviderInstanceId, ProxyBackendRestart>();
+      const backendUsers = new Map<ProviderInstanceId, number>();
+      const restartIfDrained = Effect.fn("ProviderSessionManager.restartIfDrained")(function* (
+        backend: ProxyBackendRestart,
+      ) {
+        const ready = () =>
+          !shutdownSignal.received &&
+          backend.instanceIds.every(
+            (id) => pendingRestarts.get(id) === backend && !backendUsers.has(id),
+          );
+        if (!ready()) return;
+        yield* installationGate.update(
+          backend.instanceIds,
+          Effect.gen(function* () {
+            if (!ready() || !(yield* backend.restart)) return;
+            for (const id of backend.instanceIds) {
+              if (pendingRestarts.get(id) === backend) pendingRestarts.delete(id);
+            }
+          }),
+        );
+      });
+      // The installation gate excludes new opens and text generation during replacement. Count
+      // sessions from before native startup until after all adapter finalizers have run.
+      const holdBackend = (id: ProviderInstanceId) =>
+        Effect.acquireRelease(
+          Effect.sync(() => backendUsers.set(id, (backendUsers.get(id) ?? 0) + 1)),
+          () =>
+            Effect.gen(function* () {
+              const remaining = (backendUsers.get(id) ?? 1) - 1;
+              if (remaining > 0) {
+                backendUsers.set(id, remaining);
+                return;
+              }
+              backendUsers.delete(id);
+              const pending = pendingRestarts.get(id);
+              if (pending) yield* restartIfDrained(pending).pipe(Effect.forkIn(layerScope));
+            }),
+        );
+      const proxyRestartPrompts = yield* SubscriptionRef.make<ReadonlyArray<ProxyRestartPrompt>>(
+        [],
+      );
+      const nextProxyRestartPromptOrdinal = yield* Ref.make(0);
       /** Kept until the latest open records its release, so an older release still sees it was replaced. */
       const latestOpenGeneration = new Map<string, number>();
       const threadAttachment = yield* KeyedLock.make<string>();
@@ -691,15 +755,49 @@ export const layerWithOptions = (
         readonly providerSessionId: ProviderSessionId;
         readonly threadId: ThreadId;
       }) => `${input.providerSessionId}\u0000${input.threadId}`;
+      const canResume = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
+        runtime.canResumeAfterRestart ??
+        runtime.providerSession.capabilities.turns.supportsNativeResume === true;
+      const hasStaleProxy = (entry: LiveSessionEntry) =>
+        entry.openGeneration <= (proxyChangedThrough.get(entry.runtime.instanceId) ?? 0);
+      const needsNewProxy = (entry: LiveSessionEntry) =>
+        hasStaleProxy(entry) && canResume(entry.runtime);
+      const dropProxyRestartPrompt = (providerSessionId: ProviderSessionId) =>
+        SubscriptionRef.update(proxyRestartPrompts, (prompts) =>
+          prompts.some((prompt) => prompt.providerSessionId === providerSessionId)
+            ? prompts.filter((prompt) => prompt.providerSessionId !== providerSessionId)
+            : prompts,
+        );
+      // A session that cannot resume keeps the old proxy until its process restarts, so the user decides.
+      const promptProxyRestart = Effect.fn("ProviderSessionManager.promptProxyRestart")(function* (
+        providerSessionId: ProviderSessionId,
+      ) {
+        const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
+        if (entry === undefined || !hasStaleProxy(entry) || canResume(entry.runtime)) return;
+        const ordinal = yield* Ref.updateAndGet(nextProxyRestartPromptOrdinal, (last) => last + 1);
+        const prompt: ProxyRestartPrompt = {
+          promptId: `proxy-restart:${providerSessionId}:${ordinal}`,
+          providerSessionId,
+          providerInstanceId: entry.runtime.instanceId,
+          threadIds: [...entry.attachedThreadIds],
+          requestedAt: DateTime.formatIso(yield* DateTime.now),
+        };
+        yield* SubscriptionRef.update(proxyRestartPrompts, (prompts) =>
+          prompts.some((existing) => existing.providerSessionId === providerSessionId)
+            ? prompts
+            : [...prompts, prompt],
+        );
+        // A release can land between the read and the update, and it drops a prompt this one replaced.
+        if ((yield* Ref.get(sessions)).get(sessionKey(providerSessionId)) !== entry) {
+          yield* dropProxyRestartPrompt(providerSessionId);
+        }
+      });
       const idleTimeoutFor = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
         Math.max(
           1,
           options.idleTimeoutMs ??
             runtime.idleTimeoutMs ??
-            ((runtime.canResumeAfterRestart ??
-            runtime.providerSession.capabilities.turns.supportsNativeResume === true)
-              ? DEFAULT_IDLE_TIMEOUT_MS
-              : NO_RESUME_IDLE_TIMEOUT_MS),
+            (canResume(runtime) ? DEFAULT_IDLE_TIMEOUT_MS : NO_RESUME_IDLE_TIMEOUT_MS),
         );
       const maxIdlePinMs = Math.max(0, options.maxIdlePinMs ?? DEFAULT_MAX_IDLE_PIN_MS);
       interface PreparedMcpCredential {
@@ -1712,6 +1810,8 @@ export const layerWithOptions = (
             candidate.requestEventPermit.withPermits(1),
           );
           if (outcome === "changed") return yield* removeLiveEntry(input);
+          // The prompt asked about a session that is gone, so it goes with it.
+          if (outcome === "removed") yield* dropProxyRestartPrompt(input.providerSessionId);
           return [
             outcome === "removed" ? Option.some(candidate) : Option.none<LiveSessionEntry>(),
             releasedAt,
@@ -1883,6 +1983,7 @@ export const layerWithOptions = (
         function* (input: {
           readonly providerSessionId: ProviderSessionId;
           readonly generation: number;
+          readonly proxyChange?: boolean;
         }): Effect.fn.Return<void> {
           const current = yield* Ref.get(sessions);
           const key = sessionKey(input.providerSessionId);
@@ -1921,6 +2022,8 @@ export const layerWithOptions = (
               ),
             );
           if (hasPendingWork) {
+            // A proxy change must leave process-bound work and its ordinary idle timer alone.
+            if (input.proxyChange) return;
             const now = yield* Clock.currentTimeMillis;
             const pinnedSinceMs = entry.pinnedSinceMs ?? now;
             // Closing the process would kill work that ends with it, so only cap pins it would survive.
@@ -1974,8 +2077,11 @@ export const layerWithOptions = (
           yield* releaseEntry({
             providerSessionId: input.providerSessionId,
             reason: "idle_timeout",
-            cancelIdleFiber: false,
+            cancelIdleFiber: input.proxyChange === true,
             onlyIfIdleGeneration: input.generation,
+            keepIf: Ref.get(sessions).pipe(
+              Effect.map((latest) => latest.get(key)?.runtime !== probedRuntime),
+            ),
           }).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("orchestration-v2.driver-session.idle-release-failed", {
@@ -1986,6 +2092,36 @@ export const layerWithOptions = (
           );
         },
       );
+
+      // The shell omits silent runs such as idle compaction. Background work can outlive its run.
+      const threadHasWork = (threadId: ThreadId) =>
+        Effect.zipWith(
+          projectionStore.getThreadRecords(threadId, ["runs"]),
+          projectionStore.getThreadShell(threadId),
+          ({ runs }, shell) =>
+            runs.some((run) => WORKING_RUN_STATUSES.has(run.status)) ||
+            (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
+        ).pipe(
+          // An unreadable thread may still be working.
+          Effect.orElseSucceed(() => true),
+        );
+
+      const retireStaleSession = Effect.fn("ProviderSessionManager.retireStaleSession")(function* (
+        providerSessionId: ProviderSessionId,
+        openingThread?: ThreadId,
+      ) {
+        const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
+        if (entry === undefined || entry.busyTurns.size > 0 || !needsNewProxy(entry)) return;
+        // A turn can already be starting in the projection before markBusy reaches this runtime.
+        for (const threadId of entry.attachedThreadIds) {
+          if (threadId !== openingThread && (yield* threadHasWork(threadId))) return;
+        }
+        yield* releaseIfStillIdle({
+          providerSessionId,
+          generation: entry.idleGeneration,
+          proxyChange: true,
+        });
+      });
 
       const withActivityError = <A, E, R>(
         providerSessionId: ProviderSessionId,
@@ -2307,6 +2443,13 @@ export const layerWithOptions = (
             });
             yield* scheduleIdleReleaseInternal(providerSessionId);
             yield* scheduleThreadUnload(providerSessionId, providerThreadId);
+            const idle = (yield* Ref.get(sessions)).get(key);
+            if (idle && pendingRestarts.has(idle.runtime.instanceId)) {
+              // The event pump belongs to the scope that retirement closes.
+              yield* sessionOpen
+                .withLock(providerSessionId, retireStaleSession(providerSessionId))
+                .pipe(Effect.forkIn(layerScope));
+            }
           }),
         );
 
@@ -3443,6 +3586,7 @@ export const layerWithOptions = (
       // Shutdown must fit the launcher's 5 s deadline with up to 15 sessions.
       const sessionScopes = yield* Scope.make("parallel");
       const shutdown = Effect.gen(function* () {
+        pendingRestarts.clear();
         const activeSessions = [...(yield* Ref.get(sessions)).values()];
         yield* Effect.forEach(
           activeSessions,
@@ -3498,8 +3642,100 @@ export const layerWithOptions = (
           ),
         );
 
-      return ProviderSessionManagerV2.of({
+      const manager: ProviderSessionManagerV2Shape = {
         shutdown,
+        onProxyChanged: Effect.fn("ProviderSessionManager.onProxyChanged")(function* (
+          instances,
+          backends = [],
+        ) {
+          for (const backend of backends) {
+            for (const id of backend.instanceIds) pendingRestarts.set(id, backend);
+          }
+          const through = yield* Ref.get(openGenerations);
+          for (const id of instances) proxyChangedThrough.set(id, through);
+          yield* Effect.forEach(
+            [...(yield* Ref.get(sessions)).values()].filter(({ runtime }) =>
+              instances.has(runtime.instanceId),
+            ),
+            ({ runtime }) =>
+              sessionOpen.withLock(
+                runtime.providerSessionId,
+                retireStaleSession(runtime.providerSessionId).pipe(
+                  Effect.andThen(promptProxyRestart(runtime.providerSessionId)),
+                ),
+              ),
+            { concurrency: "unbounded", discard: true },
+          );
+          yield* Effect.forEach(backends, restartIfDrained, {
+            concurrency: "unbounded",
+            discard: true,
+          });
+        }),
+        subscribeProxyRestartPrompts: () =>
+          SubscriptionRef.changes(proxyRestartPrompts).pipe(
+            Stream.map((prompts) => ({ version: 1 as const, prompts })),
+          ),
+        answerProxyRestartPrompt: Effect.fn("ProviderSessionManager.answerProxyRestartPrompt")(
+          function* (input: { readonly promptId: string; readonly restart: boolean }) {
+            const pending = (yield* SubscriptionRef.get(proxyRestartPrompts)).find(
+              (prompt) => prompt.promptId === input.promptId,
+            );
+            if (pending === undefined) return { answered: false };
+            const { providerSessionId, providerInstanceId } = pending;
+            const result = yield* sessionOpen
+              .withLock(
+                providerSessionId,
+                Effect.gen(function* () {
+                  const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
+                  const current = yield* SubscriptionRef.get(proxyRestartPrompts);
+                  if (!entry || !current.includes(pending)) return undefined;
+                  if (!input.restart) {
+                    yield* dropProxyRestartPrompt(providerSessionId);
+                    return { reopen: undefined };
+                  }
+                  const threadId = entry.attachedThreadIds.values().next().value;
+                  yield* releaseEntry({ providerSessionId, reason: "manual_shutdown" });
+                  return {
+                    reopen:
+                      threadId === undefined
+                        ? undefined
+                        : {
+                            providerSessionId,
+                            threadId,
+                            modelSelection: entry.modelSelection,
+                            runtimePolicy: entry.runtimePolicy,
+                            expectedDriver: entry.runtime.driver,
+                          },
+                  };
+                }),
+              )
+              .pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderSetupError({
+                      cause,
+                      instanceId: providerInstanceId,
+                      operation: "restart",
+                      detail: "Could not stop the previous agent session.",
+                    }),
+                ),
+              );
+            if (result?.reopen) {
+              yield* manager.open(result.reopen).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderSetupError({
+                      cause,
+                      instanceId: providerInstanceId,
+                      operation: "restart",
+                      detail: "The previous session ended but the agent could not restart.",
+                    }),
+                ),
+              );
+            }
+            return { answered: result !== undefined };
+          },
+        ),
         checkCompatible: Effect.fn("ProviderSessionManagerV2.checkCompatible")(function* (input) {
           const live = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
           yield* checkDriver(input, live?.runtime.driver ?? (yield* lookupAdapter(input)).driver);
@@ -3522,6 +3758,8 @@ export const layerWithOptions = (
                 }
               }
               const key = sessionKey(input.providerSessionId);
+              if (proxyChangedThrough.has(input.modelSelection.instanceId))
+                yield* retireStaleSession(input.providerSessionId, input.threadId);
               const existing = (yield* Ref.get(sessions)).get(key);
               const target = {
                 providerSessionId: input.providerSessionId,
@@ -3548,6 +3786,18 @@ export const layerWithOptions = (
                 return existing.exposedRuntime;
               }
 
+              const pending = pendingRestarts.get(target.instanceId);
+              if (pending) {
+                yield* restartIfDrained(pending);
+                if (pendingRestarts.has(target.instanceId)) {
+                  return yield* new ProviderSessionOpenError({
+                    instanceId: target.instanceId,
+                    providerSessionId: target.providerSessionId,
+                    cause:
+                      "The shared backend has not yet applied the new proxy. Retry after its active work finishes.",
+                  });
+                }
+              }
               const adapter = yield* lookupAdapter(target);
               yield* checkDriver(target, adapter.driver);
               const prepared = yield* prepareMcpSession(
@@ -3572,29 +3822,34 @@ export const layerWithOptions = (
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
               yield* agentScope.clear(input.threadId);
+              const openGeneration = yield* Ref.updateAndGet(openGenerations, (last) => last + 1);
               const runtime = yield* installationGate
                 .execute(
                   input.modelSelection.instanceId,
-                  adapter.openSession({
-                    threadId: input.threadId,
-                    providerSessionId: input.providerSessionId,
-                    modelSelection: input.modelSelection,
-                    runtimePolicy: input.runtimePolicy,
-                    promptSuggestions: promptSuggestionsEnabled,
-                    backgroundCompaction: backgroundCompactionEnabled,
-                    ...(input.resumeFromSession === undefined
-                      ? {}
-                      : { resumeFromSession: input.resumeFromSession }),
-                    ...(input.initialNativeThreadId === undefined
-                      ? {}
-                      : { initialNativeThreadId: input.initialNativeThreadId }),
-                    ...(input.initialProviderItemIdentityVersion === undefined
-                      ? {}
-                      : {
-                          initialProviderItemIdentityVersion:
-                            input.initialProviderItemIdentityVersion,
-                        }),
-                  }),
+                  holdBackend(input.modelSelection.instanceId).pipe(
+                    Effect.andThen(
+                      adapter.openSession({
+                        threadId: input.threadId,
+                        providerSessionId: input.providerSessionId,
+                        modelSelection: input.modelSelection,
+                        runtimePolicy: input.runtimePolicy,
+                        promptSuggestions: promptSuggestionsEnabled,
+                        backgroundCompaction: backgroundCompactionEnabled,
+                        ...(input.resumeFromSession === undefined
+                          ? {}
+                          : { resumeFromSession: input.resumeFromSession }),
+                        ...(input.initialNativeThreadId === undefined
+                          ? {}
+                          : { initialNativeThreadId: input.initialNativeThreadId }),
+                        ...(input.initialProviderItemIdentityVersion === undefined
+                          ? {}
+                          : {
+                              initialProviderItemIdentityVersion:
+                                input.initialProviderItemIdentityVersion,
+                            }),
+                      }),
+                    ),
+                  ),
                 )
                 .pipe(
                   Effect.provideService(Scope.Scope, sessionScope),
@@ -3632,6 +3887,8 @@ export const layerWithOptions = (
               >(new Map());
               const exposedRuntime = decorateRuntime(runtime, eventSubscribers);
               const entry: LiveSessionEntry = {
+                modelSelection: input.modelSelection,
+                runtimePolicy: input.runtimePolicy,
                 attachedThreadIds: new Set([input.threadId]),
                 loadedProviderThreadKeyByThread: new Map(),
                 mcpCredentialIdByThread:
@@ -3646,7 +3903,7 @@ export const layerWithOptions = (
                 eventSubscribers,
                 requestEventPermit: yield* Semaphore.make(1),
                 scope: sessionScope,
-                openGeneration: yield* Ref.updateAndGet(openGenerations, (last) => last + 1),
+                openGeneration,
                 idleGeneration: 0,
                 busyTurns: new Set(),
                 idleFiber: null,
@@ -3708,6 +3965,7 @@ export const layerWithOptions = (
                 yield* releaseWhenRetired(entry, adapter.retired, sessionClosed);
               }
               yield* scheduleIdleRelease(input.providerSessionId);
+              if (hasStaleProxy(entry)) yield* promptProxyRestart(input.providerSessionId);
               return exposedRuntime;
             }),
           ),
@@ -3833,19 +4091,7 @@ export const layerWithOptions = (
             if (entry === undefined || !entry.supportsMultipleProviderThreads) return [];
             return yield* Effect.filter(
               [...entry.attachedThreadIds].filter((threadId) => threadId !== input.threadId),
-              (threadId) =>
-                // Runs, not the shell's activeRunId: the shell omits silent runs such as idle
-                // compaction. Background work outlives its run and still needs the process.
-                Effect.zipWith(
-                  projectionStore.getThreadRecords(threadId, ["runs"]),
-                  projectionStore.getThreadShell(threadId),
-                  ({ runs }, shell) =>
-                    runs.some((run) => WORKING_RUN_STATUSES.has(run.status)) ||
-                    (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
-                ).pipe(
-                  // An unreadable thread may still be working; never kill it unseen.
-                  Effect.orElseSucceed(() => true),
-                ),
+              threadHasWork,
             );
           },
         ),
@@ -4070,7 +4316,8 @@ export const layerWithOptions = (
             ),
             Stream.changes,
           ),
-      } satisfies ProviderSessionManagerV2Shape);
+      };
+      return ProviderSessionManagerV2.of(manager);
     }),
   );
 

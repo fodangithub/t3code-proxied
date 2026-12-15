@@ -2,6 +2,7 @@ import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts";
 import { buildChromiumProxyConfig } from "@t3tools/shared/proxy";
 import { parsePersistedServerProxySettings } from "@t3tools/shared/serverSettings";
 import * as Electron from "electron";
+import { getNetSession } from "electron-updater/out/electronHttpExecutor.js";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
@@ -43,7 +44,11 @@ const applyChromiumProxy = Effect.fn("DesktopProxy.applyChromiumProxy")(function
 ) {
   const config = buildChromiumProxyConfig(proxy);
   yield* Effect.tryPromise({
-    try: () => Electron.session.defaultSession.setProxy(config),
+    try: () =>
+      Promise.all([
+        Electron.session.defaultSession.setProxy(config),
+        getNetSession().setProxy(config),
+      ]),
     catch: (cause) => new DesktopProxyApplyError({ cause }),
   }).pipe(
     Effect.catchTags({
@@ -53,11 +58,7 @@ const applyChromiumProxy = Effect.fn("DesktopProxy.applyChromiumProxy")(function
   );
 });
 
-/**
- * Syncs the local environment's `settings.json` proxy config to Electron's default session
- * so `electron-updater` checks and downloads route through the configured Global Proxy.
- * Leaves separate remote-preview partitions (managed by `LoopbackTunnel`) untouched.
- */
+// electron-updater has its own partition. Remote previews keep their LoopbackTunnel proxy.
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;

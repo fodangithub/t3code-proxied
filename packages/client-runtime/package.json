@@ -313,6 +313,10 @@
       "types": "./src/state/filesystem.ts",
       "default": "./src/state/filesystem.ts"
     },
+    "./state/proxy-restart-prompts": {
+      "types": "./src/state/proxyRestartPrompts.ts",
+      "default": "./src/state/proxyRestartPrompts.ts"
+    },
     "./state/git": {
       "types": "./src/state/git.ts",
       "default": "./src/state/git.ts"

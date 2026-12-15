@@ -60,3 +60,7 @@ Add a separate Antigravity instance in **Settings → Providers** for each Googl
 - With a Google sign-in, Antigravity 1.5.22+, and [usage access](./usage.md) allowed, **Usage → Limits** shows your Gemini and Claude/GPT allowances, read with `agy usage` from the instance's sign-in. **Usage** shows tokens and cost from Antigravity's local history.
 - Use **Refresh provider status** (web/desktop) or **Refresh models** (mobile) to reload models and access.
 - For `SUBSCRIPTION_REQUIRED` or account restriction errors, see [Google's account plans](https://antigravity.google/docs/plans).
+
+## Proxy
+
+T3 Code starts Antigravity with the environment's Global Proxy, so new sessions use it. After a proxy change, a running session keeps its previous proxy unless Antigravity can load or resume its own session. When it cannot, T3 Code asks whether to restart the session: restarting ends it and loses what it holds in memory, and choosing not to restart leaves it running on the previous proxy. See [ACP providers](./providers-acp.md#proxy).

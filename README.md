@@ -29,9 +29,13 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 ## What is added to original T3 Code
 
-- **Global proxy support for everything.** Configure `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` once under **Settings → Maintenance** to proxy T3 updates, provider probes, provider sessions, VCS CLIs, and terminal shells.
+- **Global proxy settings.** Set `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` under **Settings → Maintenance** for each environment. T3 applies them to updates, provider probes, agent processes it starts, Git commands, and new terminals. Provider-specific variables take precedence. An empty value disables that variable for the provider. Remove the override to inherit the global value again.
 - **Command escape patterns.** Add glob patterns (such as `git commit *` or `gh`) to skip proxy injection for matching commands while keeping their host environment intact.
 - **NOTHING ELSE IS CHANGED.**
+
+After a proxy change, T3 lets active turns finish and reconnects resumable sessions when safe. For sessions that cannot resume, choose **Keep running** to stay on the previous proxy or **Restart now** to start a fresh session and discard in-memory state. T3 also restarts the [default Codex daemon](./docs/user/providers-codex.md#proxy) when attached and the [registered local OpenCode service](./docs/user/providers-opencode.md#local-or-external-server) after T3 sessions drain. Other clients of those services can be interrupted.
+
+Reopen existing terminals to pick up the change. Configure custom Codex sockets, external OpenCode servers and a T3 [background service](./docs/user/background-service.md#configure-the-service-environment) on their host machines.
 
 ## What you get
 

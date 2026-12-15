@@ -408,6 +408,9 @@ import {
   ServerProviderUpdateError,
   ServerProviderUpdateInput,
   ServerLifecycleStreamEvent,
+  ProxyRestartPromptAnswerInput,
+  ProxyRestartPromptAnswerResult,
+  ProxyRestartPromptsSnapshot,
   ServerRemoveKeybindingInput,
   ServerRemoveKeybindingResult,
   ServerProviderUpdatedPayload,
@@ -790,6 +793,8 @@ export const WS_METHODS = {
   subscribeDeviceState: "subscribeDeviceState",
   subscribeServerConfig: "subscribeServerConfig",
   subscribeServerLifecycle: "subscribeServerLifecycle",
+  subscribeProxyRestartPrompts: "subscribeProxyRestartPrompts",
+  providerAnswerProxyRestartPrompt: "provider.answerProxyRestartPrompt",
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 } as const;
@@ -2560,6 +2565,22 @@ const WsSubscribeServerLifecycleRpc = Rpc.make(WS_METHODS.subscribeServerLifecyc
   stream: true,
 });
 
+const WsSubscribeProxyRestartPromptsRpc = Rpc.make(WS_METHODS.subscribeProxyRestartPrompts, {
+  payload: Schema.Struct({}),
+  success: ProxyRestartPromptsSnapshot,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsProviderAnswerProxyRestartPromptRpc = Rpc.make(
+  WS_METHODS.providerAnswerProxyRestartPrompt,
+  {
+    payload: ProxyRestartPromptAnswerInput,
+    success: ProxyRestartPromptAnswerResult,
+    error: ProviderSetupRpcError,
+  },
+);
+
 const WsWorkflowsSubscribeRpc = Rpc.make(WS_METHODS.workflowsSubscribe, {
   payload: WorkflowRunsSubscribeInput,
   success: WorkflowRunsUpdate,
@@ -2964,6 +2985,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeDeviceStateRpc,
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
+  WsSubscribeProxyRestartPromptsRpc,
+  WsProviderAnswerProxyRestartPromptRpc,
   WsSubscribeAuthAccessRpc,
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,

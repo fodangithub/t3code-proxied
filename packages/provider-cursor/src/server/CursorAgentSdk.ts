@@ -107,6 +107,7 @@ function sdkErrorReason(cause: unknown): string | undefined {
 export const isCursorAgentSdkRunnerError = Schema.is(CursorAgentSdkRunnerError);
 
 export interface CursorAgentSdkOpenInput {
+  readonly proxyEnv?: NodeJS.ProcessEnv;
   readonly operation: "create" | "resume";
   readonly agentId?: string;
   readonly storeCwd?: string;
@@ -199,6 +200,7 @@ export interface CursorAgentSdkSession {
 }
 
 export interface CursorAgentSdkTextGenerateInput {
+  readonly proxyEnv?: NodeJS.ProcessEnv;
   readonly prompt: string;
   readonly apiKey: string;
   readonly model: NonNullable<AgentOptions["model"]>;

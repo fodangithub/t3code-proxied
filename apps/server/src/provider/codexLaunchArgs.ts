@@ -36,6 +36,25 @@ interface LaunchArgFilter {
 const SHARED_VALUE_FLAGS = ["--config", "-c", "--enable", "--disable"];
 const SHARED_INLINE_PREFIXES = ["--config=", "-c=", "--enable=", "--disable="];
 
+// Only the default stdio bridge is controlled by `daemon restart`. An explicit socket
+// can belong to a different home or even a separately launched app-server.
+export const codexAppServerAttachesToDaemon = (launchArgs?: string): boolean => {
+  const args = codexLaunchArgv(launchArgs);
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (SHARED_VALUE_FLAGS.includes(arg)) {
+      index++;
+      continue;
+    }
+    if (arg.startsWith("-")) continue;
+    return (
+      arg === "proxy" &&
+      !args.slice(index + 1).some((value) => value === "--sock" || value.startsWith("--sock="))
+    );
+  }
+  return false;
+};
+
 const MCP_LIST_FILTER: LaunchArgFilter = {
   switches: new Set(),
   valueFlags: new Set([...SHARED_VALUE_FLAGS, "--profile", "-p"]),

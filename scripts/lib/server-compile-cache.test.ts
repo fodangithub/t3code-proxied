@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { expect, it } from "vite-plus/test";
 import { cacheKey, seedPreparedCache } from "./server-compile-cache.ts";
 
@@ -159,7 +160,7 @@ it("seeds relocated cache entries without allowing writes into shipped resources
   }
 });
 
-it.each(["app"])(
+it.each(["app", "server"])(
   "generates %s.asar cache with the consumer engine and falls back after damage",
   async (archive) => {
     const { spawnSync } = await import("node:child_process");
@@ -190,9 +191,20 @@ it.each(["app"])(
         NodePath.join(producer, relative),
         "export const answer = 42; export const loadServer = () => import('./server-fixture.mjs');",
       );
+      const imports = [];
+      if (archive === "server") {
+        for (let i = 0; i < 12; i++) {
+          const name = `chunk-${i}.mjs`;
+          NodeFS.writeFileSync(
+            NodePath.join(NodePath.dirname(NodePath.join(producer, relative)), name),
+            `export const values = [${"42,".repeat(500 + i)}];`,
+          );
+          imports.push(`import "./${name}";`);
+        }
+      }
       NodeFS.writeFileSync(
         NodePath.join(producer, `${archive}.asar/apps/server/dist/server-fixture.mjs`),
-        "export const answer = 43;",
+        [...imports, "export const answer = 43;"].join("\n"),
       );
       run(
         `import {generatePreparedServerCache} from ${JSON.stringify(helper)}; await generatePreparedServerCache(${JSON.stringify(producer)});`,
@@ -203,6 +215,9 @@ it.each(["app"])(
           `if (${appImage}) process.env.APPIMAGE = "fixture"; import {enablePreparedServerCache} from ${JSON.stringify(helper)}; import {pathToFileURL} from 'node:url'; if(!enablePreparedServerCache(${JSON.stringify(NodePath.join(consumer, relative))},${JSON.stringify(NodePath.join(root, home))})) throw Error('cache disabled'); const m = await import(pathToFileURL(${JSON.stringify(NodePath.join(consumer, relative))}).href); if(m.answer!==42 || (await m.loadServer()).answer!==43) throw Error('source fallback failed');`,
         );
       const prepared = NodePath.join(consumer, "server-compile-cache");
+      if (archive === "server" && HostProcess.Platform.defaultValue() === "win32") {
+        expect(NodeFS.readdirSync(prepared)).toHaveLength(10);
+      }
       NodeFS.chmodSync(prepared, 0o555);
       try {
         const first = consume("first-user");

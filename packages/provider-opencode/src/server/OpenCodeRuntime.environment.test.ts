@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -21,23 +22,30 @@ describe("resolveOpenCodeServerPassword", () => {
 });
 
 describe("startOpenCodeServerProcess", () => {
-  it.effect("gives a server started without a configured password a generated one", () =>
+  it.live("gives the managed server a generated password and the configured proxy", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-opencode-password-" });
-      const binaryPath = path.join(tempDir, "opencode");
+      const windows = yield* HostProcess.isWindows;
+      const binaryPath = path.join(tempDir, windows ? "opencode.cmd" : "opencode");
+      const scriptPath = path.join(tempDir, "server.cjs");
       const receivedPath = path.join(tempDir, "received");
       yield* fs.writeFileString(
-        binaryPath,
-        [
-          "#!/bin/sh",
-          `printf %s "$OPENCODE_SERVER_PASSWORD" > "${receivedPath}"`,
-          'echo "opencode server listening on http://127.0.0.1:4096"',
-          "",
-        ].join("\n"),
+        scriptPath,
+        `
+        const { OPENCODE_SERVER_PASSWORD, HTTPS_PROXY } = process.env;
+        require("node:fs").writeFileSync(${JSON.stringify(receivedPath)}, JSON.stringify({ OPENCODE_SERVER_PASSWORD, HTTPS_PROXY }));
+        console.log("opencode server listening on http://127.0.0.1:4096");
+      `,
       );
-      yield* fs.chmod(binaryPath, 0o755);
+      yield* fs.writeFileString(
+        binaryPath,
+        windows
+          ? `@echo off\r\n"${yield* HostProcess.ExecutablePath}" "${scriptPath}" %*\r\n`
+          : `#!/bin/sh\nexec "${yield* HostProcess.ExecutablePath}" "${scriptPath}" "$@"\n`,
+      );
+      if (!windows) yield* fs.chmod(binaryPath, 0o755);
 
       const server = yield* OpenCodeRuntime.OpenCodeRuntime.pipe(
         Effect.flatMap((runtime) =>
@@ -45,7 +53,11 @@ describe("startOpenCodeServerProcess", () => {
             binaryPath,
             directory: tempDir,
             port: 4096,
-            environment: { PATH: process.env.PATH, OPENCODE_SERVER_PASSWORD: "" },
+            environment: {
+              PATH: process.env.PATH,
+              OPENCODE_SERVER_PASSWORD: "",
+              HTTPS_PROXY: "http://proxy:8080",
+            },
             verify: () => Effect.succeed("1.0.0"),
           }),
         ),
@@ -64,7 +76,10 @@ describe("startOpenCodeServerProcess", () => {
       );
 
       expect(server.serverPassword).toMatch(/^[\w-]{43}$/);
-      expect(yield* fs.readFileString(receivedPath)).toBe(server.serverPassword);
+      expect(JSON.parse(yield* fs.readFileString(receivedPath))).toEqual({
+        OPENCODE_SERVER_PASSWORD: server.serverPassword,
+        HTTPS_PROXY: "http://proxy:8080",
+      });
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });

@@ -49,7 +49,8 @@ rl.on("line", (line) => {
       return;
     }
     rawWrite("non-json noise that must be ignored\\n");
-    send({ type: "response", id: req.id, ok: true, result: { agentId: "agent-worker-1" } });
+    const agentId = mode === "proxy" ? [process.env.HTTPS_PROXY, process.env.NODE_USE_ENV_PROXY].join("|") : "agent-worker-1";
+    send({ type: "response", id: req.id, ok: true, result: { agentId } });
     return;
   }
   if (req.type === "send") {
@@ -479,6 +480,38 @@ describe("CursorAgentSdkProcessRunner", () => {
         assert.isTrue(textGenUnregistered);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("keeps proxy overrides isolated across concurrent worker sessions", () =>
+    Effect.gen(function* () {
+      const command = yield* HostProcess.ExecutablePath;
+      const script = yield* writeFakeWorker;
+      const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
+        resolveLaunch: Effect.succeed({
+          command,
+          args: [script],
+          env: { FAKE_WORKER_MODE: "proxy" },
+          proxy: {
+            enabled: true,
+            httpProxy: "",
+            httpsProxy: "http://global:8080",
+            noProxy: "",
+            commandFilter: [],
+          },
+        }),
+        protocolLoggerFor: () => undefined,
+      });
+      const a = yield* runner.open(openInput);
+      const b = yield* runner.open({
+        ...openInput,
+        proxyEnv: { HTTPS_PROXY: "http://custom:8081" },
+      });
+      assert.equal(a.agentId, "http://global:8080|1");
+      assert.equal(b.agentId, "http://custom:8081|1");
+      yield* b.close;
+      assert.isTrue(a.isAlive?.());
+      yield* a.close;
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.live(

@@ -6,6 +6,7 @@ import { describe, it } from "vite-plus/test";
 
 import {
   codexAppServerArgs,
+  codexAppServerAttachesToDaemon,
   codexExecLaunchArgs,
   resolveCodexLaunchArgs,
 } from "./codexLaunchArgs.ts";
@@ -58,6 +59,35 @@ describe("codexAppServerArgs", () => {
       "thread_unload_delay_secs=0",
       ...row.expected,
     ]);
+  });
+});
+
+describe("codexAppServerAttachesToDaemon", () => {
+  it.each([
+    {
+      name: "an app-server T3 owns",
+      launchArgs: "--strict-config -c model=gpt-5",
+      expected: false,
+    },
+    { name: "the default daemon bridge", launchArgs: "-c model=gpt-5 proxy", expected: true },
+    {
+      name: "a separately addressed socket",
+      launchArgs: "proxy --sock /tmp/codex.sock",
+      expected: false,
+    },
+    { name: "an inline socket", launchArgs: "proxy --sock=/tmp/codex.sock", expected: false },
+    {
+      name: "a daemon management command",
+      launchArgs: "-c model=gpt-5 daemon version",
+      expected: false,
+    },
+    {
+      name: "a config value named like the subcommand",
+      launchArgs: "--config proxy",
+      expected: false,
+    },
+  ])("reports $name", (row) => {
+    NodeAssert.strictEqual(codexAppServerAttachesToDaemon(row.launchArgs), row.expected);
   });
 });
 

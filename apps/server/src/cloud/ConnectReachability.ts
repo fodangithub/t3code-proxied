@@ -6,6 +6,7 @@ import {
   formatConnectReachable,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { LiveProxySettingsRef } from "@t3tools/shared/proxy";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import { readTailscaleExitNode, type TailscaleExitNode } from "@t3tools/tailscale";
 import * as Clock from "effect/Clock";
@@ -24,6 +25,7 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { openProxyTunnel, proxyForHost } from "../outboundHttp.ts";
 import { saveUptime } from "./alwaysOn.ts";
 import { CLOUD_ENDPOINT_RUNTIME_CONFIG } from "./config.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
@@ -233,8 +235,31 @@ const NOT_FOUND_CODES = new Set(["ENOTFOUND", "EAI_NONAME", "EBUSY"]);
 
 const DnsJsonAnswer = Schema.Struct({ Status: Schema.Number });
 
-const canOpenTcp = (host: string, port: number) =>
+const canOpenTcp = (host: string, port: number, proxyUrl: string | undefined) =>
   Effect.callback<boolean>((resume) => {
+    if (proxyUrl !== undefined) {
+      const controller = new AbortController();
+      let tunnel: NodeNet.Socket | undefined;
+      void openProxyTunnel({
+        proxyUrl,
+        host,
+        port,
+        timeoutMillis: Duration.toMillis(EDGE_CONNECT_TIMEOUT),
+        signal: controller.signal,
+      }).then(
+        (socket) => {
+          tunnel = socket;
+          // The probe closes at once; a late reset on it must not exit the server.
+          socket.on("error", () => undefined).destroy();
+          resume(Effect.succeed(true));
+        },
+        () => resume(Effect.succeed(false)),
+      );
+      return Effect.sync(() => {
+        controller.abort();
+        tunnel?.destroy();
+      });
+    }
     const socket = NodeNet.connect({ host, port });
     const finish = (connected: boolean) => {
       socket.destroy();
@@ -268,6 +293,7 @@ const make = Effect.gen(function* () {
   const runtime = yield* ManagedEndpointRuntime.CloudManagedEndpointRuntime;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const httpClient = yield* HttpClient.HttpClient;
+  const proxyRef = yield* LiveProxySettingsRef;
   // `order` ranks checks by start, so a slow older one cannot replace a newer result.
   const latestRef = yield* Ref.make(
     Option.none<{
@@ -405,9 +431,11 @@ const make = Effect.gen(function* () {
       endpoint?.kind === "timeout" ||
       endpoint?.kind === "network_error" ||
       (endpoint?.kind === "dns_failed" && endpoint.existsPublicly !== false);
+    // A proxied machine reaches the edge through the proxy, so the probe must measure that path.
+    const proxy = proxyRef === undefined ? undefined : yield* Ref.get(proxyRef);
     const probeEdge = Effect.forEach(
       TUNNEL_EDGE_HOSTS,
-      (host) => canOpenTcp(host, TUNNEL_EDGE_PORT),
+      (host) => canOpenTcp(host, TUNNEL_EDGE_PORT, proxyForHost(proxy, host, TUNNEL_EDGE_PORT)),
       { concurrency: "unbounded" },
     ).pipe(Effect.map((results) => results.some(Boolean)));
     const [edgeReachable, exitNode] = yield* Effect.all(

@@ -9,7 +9,9 @@ import {
   requiredScopesForServerSettingsPatch,
   type ProxySettings,
 } from "@t3tools/contracts";
+import { agentScopeCommand } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { attachExplicitProxyOverrides } from "@t3tools/shared/proxy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -19,7 +21,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import * as Undici from "undici";
 import { afterAll, afterEach, beforeAll, describe, expect } from "vite-plus/test";
 
-import { configureOutboundProxyDispatcher } from "../outboundHttp.ts";
+import { configureOutboundProxyDispatcher, makeHttp1Dispatcher } from "../outboundHttp.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { redactServerSettingsForClient } from "../serverSettings.ts";
 import * as GlobalProxy from "./GlobalProxy.ts";
@@ -101,6 +103,29 @@ describe("GlobalProxy & ProxyCheck", () => {
           );
           expect(proxiedText).toBe("proxied-ok");
           expect(seenProxyTargets).toContain("http://example.invalid/ping");
+
+          yield* Effect.promise(async () => {
+            const dispatcher = makeHttp1Dispatcher(
+              Undici,
+              {
+                connect: (_options, connected) => {
+                  const socket = NodeNet.connect(loopbackPort, "127.0.0.1", () =>
+                    connected(null, socket),
+                  );
+                },
+              },
+              { httpProxy: proxyOrigin, noProxy: "10.110.0.0/16,fd12:3456::/32" },
+            );
+            const read = async (host: string) =>
+              (await Undici.request(`http://${host}/health`, { dispatcher })).body.text();
+            try {
+              expect(await read("10.110.1.2")).toBe("direct-loopback");
+              expect(await read("[fd12:3456::1]")).toBe("direct-loopback");
+              expect(await read("10.111.0.1")).toBe("proxied-ok");
+            } finally {
+              await dispatcher.close();
+            }
+          });
         }),
         Effect.promise(() => new Promise<void>((resolve) => loopbackTarget.close(() => resolve()))),
       );
@@ -186,6 +211,123 @@ describe("GlobalProxy & ProxyCheck", () => {
           expect(captured.at(-1)?.options.env?.HTTP_PROXY).toBe("http://127.0.0.1:10808");
           expect(captured.at(-1)?.options.env?.HTTPS_PROXY).toBe("");
           expect(captured.at(-1)?.options.env?.https_proxy).toBeUndefined();
+
+          yield* spawner.spawn(ChildProcess.make("agent", [], { env: { HOME: "/isolated" } }));
+          expect(captured.at(-1)?.options.env?.PATH).toBeUndefined();
+          expect(captured.at(-1)?.options.env?.HTTPS_PROXY).toBe("http://127.0.0.1:10808");
+
+          // A provider launch that passes a full env snapshot still gets the live HTTPS_PROXY.
+          yield* spawner.spawn(
+            ChildProcess.make("claude", ["--version"], {
+              env: { PATH: "/usr/bin", HTTP_PROXY: "http://stale:1" },
+              extendEnv: false,
+            }),
+          );
+          expect(captured.at(-1)?.options.env?.HTTPS_PROXY).toBe("http://127.0.0.1:10808");
+          expect(captured.at(-1)?.options.env?.HTTP_PROXY).toBe("http://127.0.0.1:10808");
+
+          // An instance's explicit proxy override still wins over the global proxy.
+          yield* spawner.spawn(
+            ChildProcess.make("agent", ["--version"], {
+              env: attachExplicitProxyOverrides(
+                {
+                  PATH: "/usr/bin",
+                  HTTP_PROXY: "http://stale:1",
+                  HTTPS_PROXY: "http://instance-proxy:3128",
+                },
+                ["HTTPS_PROXY"],
+              ),
+              extendEnv: false,
+            }),
+          );
+          expect(captured.at(-1)?.options.env?.HTTPS_PROXY).toBe("http://instance-proxy:3128");
+          expect(captured.at(-1)?.options.env?.https_proxy).toBeUndefined();
+          expect(captured.at(-1)?.options.env?.HTTP_PROXY).toBe("http://127.0.0.1:10808");
+
+          // Linux scope wrapper: proxy env and commandFilter both apply to the real command.
+          yield* spawner.spawn(
+            ChildProcess.make("systemd-run", [
+              "--scope",
+              "--unit=t3-agent",
+              "--",
+              "git",
+              "fetch",
+              "origin",
+            ]),
+          );
+          expect(captured.at(-1)?.options.env?.HTTPS_PROXY).toBe("http://127.0.0.1:10808");
+          yield* spawner.spawn(
+            ChildProcess.make("systemd-run", [
+              "--scope",
+              "--unit=t3-agent",
+              "--",
+              "git",
+              "commit",
+              "-m",
+              "hi",
+            ]),
+          );
+          expect(captured.at(-1)?.options.env).toBeUndefined();
+
+          for (const scope of [
+            undefined,
+            {
+              runtimeDir: "/run/user/1000",
+              systemdRun: "/usr/bin/systemd-run",
+              slice: "agents.slice",
+              unit: "test.scope",
+              options: [],
+            },
+          ]) {
+            const wrapped = agentScopeCommand({
+              command: "/usr/bin/gh",
+              args: ["pr", "list"],
+              scope,
+            });
+            yield* spawner.spawn(ChildProcess.make(wrapped.command, wrapped.args));
+            expect(captured.at(-1)?.options.env).toBeUndefined();
+          }
+          yield* spawner.spawn(
+            ChildProcess.make("/bin/sh", [
+              "-c",
+              "exec",
+              "t3-acp-cgroup-wrapper",
+              "/lease",
+              "group",
+              "/usr/bin/gh",
+              "pr",
+            ]),
+          );
+          expect(captured.at(-1)?.options.env).toBeUndefined();
+
+          // POSIX Claude wrapper: `sh -c <script> t3-claude <cwd> <command> <args>` unwraps the same way.
+          yield* spawner.spawn(
+            ChildProcess.make("/bin/sh", [
+              "-c",
+              'exec "$@"',
+              "t3-claude",
+              "/work",
+              "claude",
+              "--version",
+            ]),
+          );
+          expect(captured.at(-1)?.options.env?.HTTPS_PROXY).toBe("http://127.0.0.1:10808");
+          yield* spawner.spawn(
+            ChildProcess.make("/bin/sh", [
+              "-c",
+              'exec "$@"',
+              "t3-claude",
+              "/work",
+              "gh",
+              "pr",
+              "list",
+            ]),
+          );
+          expect(captured.at(-1)?.options.env).toBeUndefined();
+
+          yield* Ref.set(proxyRef, DEFAULT_PROXY_SETTINGS);
+          yield* spawner.spawn(ChildProcess.make("agent", [], { env: { HOME: "/isolated" } }));
+          expect(captured.at(-1)?.options.env).toEqual({ HOME: "/isolated" });
         }).pipe(Effect.provide(spawnerLayer), Effect.scoped);
       }),
   );

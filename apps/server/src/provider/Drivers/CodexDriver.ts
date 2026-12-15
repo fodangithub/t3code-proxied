@@ -1,5 +1,11 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { CodexSettings, ProviderDriverKind } from "@t3tools/contracts";
+import {
+  applyGlobalProxyEnv,
+  attachExplicitProxyOverrides,
+  explicitProxyEnvironment,
+  stripOppositeCaseProxyVarsForOverrides,
+} from "@t3tools/shared/proxy";
+import { CodexSettings, ProviderDriverKind, type ProxySettings } from "@t3tools/contracts";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Signature from "effect/crypto/Signature";
@@ -37,9 +43,10 @@ import {
   makePendingCodexProvider,
   makeCodexSkillsProbe,
   probeCodexUsageLimits,
+  restartCodexAppServerDaemon,
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
-import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
+import { codexAppServerAttachesToDaemon, resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
 import {
   watchDirectoryEntry,
   watchDirectoryReplacements,
@@ -358,6 +365,13 @@ export const CodexDriver: ProviderDriver<
     // The auth.json directory. Auth overlays use effectiveHomePath; the continuation key would
     // conflate them with shared homes.
     const accountKey = homeLayout.effectiveHomePath ?? homeLayout.sharedHomePath;
+    const platform = yield* HostProcess.Platform;
+    const daemonLaunch = {
+      platform,
+      command: effectiveConfig.binaryPath,
+      args: ["app-server", "proxy"],
+      explicitOverrideNames: Object.keys(explicitProxyEnvironment(processEnv)),
+    };
     const auth = yield* makeCodexCliAuth({
       instanceId,
       credentialKey: `codex:${accountKey}`,
@@ -512,6 +526,38 @@ export const CodexDriver: ProviderDriver<
       enabled,
       snapshot,
       snapshotForCwd,
+      onProxyChanged: () => codexHelper.invalidateAll,
+      ...(enabled &&
+      codexAppServerAttachesToDaemon(resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv))
+        ? {
+            proxyBackend: {
+              key: `codex:${accountKey}`,
+              command: daemonLaunch.command,
+              args: daemonLaunch.args,
+              overrides: explicitProxyEnvironment(processEnv),
+              restart: (proxy: ProxySettings) =>
+                restartCodexAppServerDaemon({
+                  binaryPath: effectiveConfig.binaryPath,
+                  homePath: effectiveConfig.homePath,
+                  environment: attachExplicitProxyOverrides(
+                    stripOppositeCaseProxyVarsForOverrides(
+                      applyGlobalProxyEnv(processEnv, proxy, daemonLaunch),
+                      daemonLaunch.explicitOverrideNames,
+                      platform,
+                    ),
+                    [
+                      "HTTP_PROXY",
+                      "HTTPS_PROXY",
+                      "NO_PROXY",
+                      "http_proxy",
+                      "https_proxy",
+                      "no_proxy",
+                    ],
+                  ),
+                }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)),
+            },
+          }
+        : {}),
       consumeResetCredit,
       auth,
       orchestrationAdapter,

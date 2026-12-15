@@ -20,3 +20,7 @@ Run [Muse Code](https://dev.meta.ai/docs/muse-code) on your T3 Code server. Muse
 - **Skills**: Muse loads its own skills (`muse skills` on the host); they do not appear in the composer's `$` menu.
 - **Forks & rewind**: Forking starts a new session with copied conversation context; conversation rewind is not supported.
 - **T3 tools**: Muse can use T3 Code's MCP tools when reachable (turns continue without them if unavailable).
+
+## Proxy
+
+T3 Code starts Muse with the environment's Global Proxy, so new sessions use it. A Muse session that is running when the Global Proxy changes cannot pick up the new proxy on its own, so T3 Code asks whether to restart it: restarting ends the session and loses what it holds in memory, and choosing not to restart leaves it running on the previous proxy.

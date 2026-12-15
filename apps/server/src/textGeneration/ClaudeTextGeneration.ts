@@ -3,6 +3,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
+import * as Ref from "effect/Ref";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { LiveProxySettingsRef } from "@t3tools/shared/proxy";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -34,6 +37,7 @@ import {
   scopeClaudeModelCatalog,
 } from "../provider/ClaudeModelCatalog.ts";
 import {
+  claudeProxyEnvironment,
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "../provider/Drivers/ClaudeHome.ts";
@@ -139,6 +143,9 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
   const path = yield* Path.Path;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
+  const proxyRef = yield* LiveProxySettingsRef;
+  const hostEnv = yield* HostProcess.Environment;
+  const platform = yield* HostProcess.Platform;
   const scopedModelCatalog = modelCatalog.pipe(
     Effect.map((catalog) => scopeClaudeModelCatalog(catalog, claudeSettings.customModels)),
   );
@@ -367,7 +374,17 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         { env: claudeEnvironment },
       );
       const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
-        env: claudeEnvironment,
+        env: claudeProxyEnvironment(
+          {
+            env: claudeEnvironment,
+            command: claudeSettings.binaryPath || "claude",
+            args: spawnCommand.args,
+            proxy: proxyRef === undefined ? undefined : yield* Ref.get(proxyRef),
+            hostEnv,
+            platform,
+          },
+          launchArgSettings?.env?.ANTHROPIC_BASE_URL,
+        ),
         cwd: workingDirectory,
         shell: spawnCommand.shell,
         stdin: {

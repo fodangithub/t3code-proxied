@@ -43,3 +43,7 @@ File reads and searches never wait for approval. Devin runs commands in T3 Code 
 ## Checkpoints
 
 Checkpoint rollback restores workspace files as usual. Because ACP agents cannot rewind their own conversation, the next turn starts a fresh session with the kept conversation history.
+
+## Proxy
+
+T3 Code starts each ACP agent process with the environment's Global Proxy, so new sessions use it. After a proxy change, a running session keeps its previous proxy unless the agent can load or resume its own session. When it cannot, T3 Code asks whether to restart the session: restarting ends it and loses what it holds in memory, and choosing not to restart leaves it running on the previous proxy.

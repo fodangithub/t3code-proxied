@@ -11,6 +11,10 @@ Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
 - **Sign-in method**: Choose **Claude subscription** or **Anthropic Console**.
 - You can still run `claude auth login` yourself, or choose **Do it in a terminal instead**. See [provider setup](./install.md#providers).
 
+## Proxy
+
+If you use different proxies for HTTP and HTTPS, set `ANTHROPIC_BASE_URL` in the provider's environment. For a plain HTTP gateway, T3 Code gives Claude Code the HTTP proxy for both variables because the CLI prefers `HTTPS_PROXY` for both protocols. An explicit `HTTPS_PROXY` override still takes precedence.
+
 ## Multiple accounts and presets
 
 Isolate separate Claude accounts or router presets with distinct `CLAUDE_CONFIG_DIR` directories:

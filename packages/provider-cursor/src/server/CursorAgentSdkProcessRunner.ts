@@ -1,15 +1,23 @@
 import type { AgentMessage, InteractionUpdate, RunResult, SteerAckOutcome } from "@cursor/sdk";
+import type { ProxySettings } from "@t3tools/contracts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  applyGlobalProxyEnv,
+  attachExplicitProxyOverrides,
+  stripOppositeCaseProxyVarsForOverrides,
+} from "@t3tools/shared/proxy";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as PlatformError from "effect/PlatformError";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Queue from "effect/Queue";
@@ -39,6 +47,7 @@ export interface CursorSdkWorkerLaunch {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly env?: NodeJS.ProcessEnv | undefined;
+  readonly proxy?: ProxySettings;
   readonly registerProcess?: ((pid: number) => () => void) | undefined;
 }
 
@@ -134,6 +143,7 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const agentScope = yield* AgentScope;
     const hostEnvironment = yield* HostProcess.Environment;
+    const platform = yield* HostProcess.Platform;
     const runnerContext = yield* Effect.context<never>();
     const activeCleanups = new Set<Effect.Effect<void>>();
 
@@ -145,10 +155,13 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
     );
 
     const spawnWorker = Effect.fn("CursorAgentSdkProcessRunner.spawnWorker")(
-      function* (): Effect.fn.Return<
+      function* (
+        launch: CursorSdkWorkerLaunch,
+      ): Effect.fn.Return<
         SpawnedCursorWorker,
-        CursorAgentSdk.CursorAgentSdkRunnerError
+        CursorAgentSdk.CursorAgentSdkRunnerError | PlatformError.PlatformError
       > {
+        const { env } = launch;
         const workerScope = yield* Scope.make();
         let activeCleanup: Effect.Effect<void> = Scope.close(workerScope, Exit.void).pipe(
           Effect.ignore,
@@ -165,15 +178,6 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
             ),
           );
 
-        const launch = yield* options.resolveLaunch.pipe(
-          Effect.onError(() => teardownScope()),
-          Effect.mapError((cause) => toRunnerError("worker.launch", cause)),
-        );
-        const env: NodeJS.ProcessEnv = {
-          ...hostEnvironment,
-          ...launch.env,
-          ELECTRON_RUN_AS_NODE: "1",
-        };
         const wrapped = yield* agentScope.wrap({
           command: launch.command,
           args: launch.args,
@@ -205,10 +209,7 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
                 ),
           ),
           workerScope,
-        ).pipe(
-          Effect.onError(() => teardownScope()),
-          Effect.mapError((cause) => toRunnerError("worker.spawn", cause)),
-        );
+        ).pipe(Effect.onError(() => teardownScope()));
 
         if (wrapped.unit !== undefined) yield* agentScope.hold(wrapped.unit, handle.pid);
         if (launch.registerProcess !== undefined) {
@@ -722,38 +723,62 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
           close,
         };
       },
+      Effect.mapError((cause) => toRunnerError("worker.spawn", cause)),
     );
 
-    // Every session and text generation shares one worker: a process per session duplicates the
-    // SDK's ~250 MB baseline and pages the host under concurrent threads. Idle, the worker exits.
+    // The SDK chooses its transport at startup. Share its ~250 MB baseline only across callers
+    // using the same network settings, draining older workers as their sessions finish.
     interface WorkerLease {
       readonly worker: SpawnedCursorWorker;
+      readonly proxyEnv: NodeJS.ProcessEnv;
       users: number;
     }
-    let shared: WorkerLease | undefined;
+    const workers = new Set<WorkerLease>();
     const sharedLock = yield* Semaphore.make(1);
-    const acquireWorker = sharedLock.withPermits(1)(
-      Effect.suspend(() => {
-        if (shared !== undefined && shared.worker.isAlive()) {
-          shared.users += 1;
-          return Effect.succeed(shared);
-        }
-        return spawnWorker().pipe(
-          Effect.map((worker) => {
-            const lease: WorkerLease = { worker, users: 1 };
-            shared = lease;
-            return lease;
-          }),
-        );
-      }),
-    );
+    const acquireWorker = (overrides: NodeJS.ProcessEnv = {}) =>
+      sharedLock.withPermits(1)(
+        Effect.gen(function* () {
+          const launch = yield* options.resolveLaunch;
+          const names = Object.keys(overrides);
+          const base = stripOppositeCaseProxyVarsForOverrides(
+            { ...hostEnvironment, ...launch.env, ...overrides, ELECTRON_RUN_AS_NODE: "1" },
+            names,
+            platform,
+          );
+          const env = applyGlobalProxyEnv(base, launch.proxy, {
+            command: launch.command,
+            args: launch.args,
+            platform,
+            explicitOverrideNames: names,
+          });
+          if (env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy) {
+            env.NODE_USE_ENV_PROXY = "1";
+          }
+          const proxyEnv = Object.fromEntries(
+            Object.entries(env).filter(([key]) => /^(?:https?|no)_proxy$/iu.test(key)),
+          );
+          for (const lease of workers) {
+            if (lease.worker.isAlive() && Equal.equals(lease.proxyEnv, proxyEnv)) {
+              lease.users += 1;
+              return lease;
+            }
+          }
+          const worker = yield* spawnWorker({
+            ...launch,
+            env: attachExplicitProxyOverrides(env, names),
+          });
+          const lease = { worker, users: 1, proxyEnv };
+          workers.add(lease);
+          return lease;
+        }),
+      );
     const releaseWorker = (lease: WorkerLease) =>
       sharedLock
         .withPermits(1)(
           Effect.sync(() => {
             lease.users -= 1;
             if (lease.users > 0) return false;
-            if (shared === lease) shared = undefined;
+            workers.delete(lease);
             return true;
           }),
         )
@@ -778,7 +803,7 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
           },
         });
 
-        const lease = yield* acquireWorker;
+        const lease = yield* acquireWorker(input.proxyEnv);
         const { worker } = lease;
         const sessionId = worker.nextId();
         if (protocolLogger !== undefined) {
@@ -1142,7 +1167,7 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
         );
       }),
       textGenerate: Effect.fn("CursorAgentSdkProcessRunner.textGenerate")(function* (input) {
-        const lease = yield* acquireWorker;
+        const lease = yield* acquireWorker(input.proxyEnv);
         const { worker } = lease;
         const textGenerateId = worker.nextId();
         return yield* worker

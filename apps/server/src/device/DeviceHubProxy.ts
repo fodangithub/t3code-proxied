@@ -2,9 +2,11 @@ import { requestUrl } from "../requestUrl.ts";
 // Loopback-only hubs expose shell execution or unauthenticated actions.
 // Proxy with environment read scope for streams and operate scope for input and tuning.
 import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { LiveProxySettingsRef } from "@t3tools/shared/proxy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import {
   HttpClient,
@@ -20,6 +22,7 @@ import * as NodeSocket from "@effect/platform-node/NodeSocket";
 
 import { authenticateMediaRequest, failEnvironmentInternal } from "../auth/http.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import { loadUndici, proxyForHost } from "../outboundHttp.ts";
 import * as DeviceService from "./DeviceService.ts";
 import { repeatStillFrame } from "./mjpegStillFrame.ts";
 
@@ -84,14 +87,37 @@ const forwardHeaders = (request: HttpServerRequest.HttpServerRequest, origin: st
   return headers;
 };
 
+// `ws` takes no proxy agent, so a proxied upstream dials through undici's WebSocket, which
+// dispatches on the global dispatcher the Global Proxy installs.
+const proxiedWebSocket = (url: string, options: Socket.WebSocketConstructorOptions | undefined) => {
+  const undici = loadUndici();
+  const protocols =
+    typeof options === "string" || Array.isArray(options) ? options : options?.protocols;
+  const headers =
+    typeof options === "string" || Array.isArray(options) ? undefined : options?.headers;
+  return new undici.WebSocket(url, {
+    ...(protocols === undefined ? {} : { protocols }),
+    ...(headers === undefined ? {} : { headers }),
+    dispatcher: undici.getGlobalDispatcher(),
+  });
+};
+
 // Effect drops its listeners before closing a socket that is still connecting, and `ws` then
 // emits an `error` nobody handles, which exits the server.
 export const upstreamWebSocketConstructor = Layer.effect(
   Socket.WebSocketConstructor,
   Effect.gen(function* () {
     const make = yield* Socket.WebSocketConstructor;
+    const proxyRef = yield* LiveProxySettingsRef;
     return (url, options) => {
-      const socket = make(url, options);
+      const target = new URL(url);
+      const port =
+        target.port === "" ? (target.protocol === "wss:" ? 443 : 80) : Number(target.port);
+      const proxy = proxyRef === undefined ? undefined : Ref.getUnsafe(proxyRef);
+      const socket =
+        proxyForHost(proxy, target.hostname, port) === undefined
+          ? make(url, options)
+          : proxiedWebSocket(url, options);
       socket.addEventListener("error", () => undefined);
       return socket;
     };

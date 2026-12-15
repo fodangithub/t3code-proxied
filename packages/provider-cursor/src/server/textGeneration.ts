@@ -1,6 +1,7 @@
 import * as FileSystem from "effect/FileSystem";
 
 import type { AgentOptions, RunResult, SDKModel } from "@cursor/sdk";
+import { explicitProxyEnvironment } from "@t3tools/shared/proxy";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -256,6 +257,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
       let executePrompt: Effect.Effect<RunResult, TextGenerationError>;
       if (runInWorker !== undefined) {
         executePrompt = runInWorker({
+          proxyEnv: explicitProxyEnvironment(resolvedEnvironment),
           prompt,
           apiKey,
           model: resolvedModel,

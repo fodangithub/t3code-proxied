@@ -198,16 +198,20 @@ function quoteBrowserArgument(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
 
+function cleanAntigravityEnvironment(baseEnv: NodeJS.ProcessEnv) {
+  const environment = { ...baseEnv };
+  for (const key of Object.keys(environment)) {
+    if (removedEnvironmentKeys.has(key.toUpperCase())) delete environment[key];
+  }
+  return environment;
+}
+
 function antigravityEnvironment(
   profile: AntigravityProfile,
   baseEnv: NodeJS.ProcessEnv,
   auth: AntigravityAuthConfig,
 ) {
-  const environment: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(baseEnv)) {
-    // Windows treats environment keys as case-insensitive. Remove aliases too.
-    if (!removedEnvironmentKeys.has(key.toUpperCase())) environment[key] = value;
-  }
+  const environment = cleanAntigravityEnvironment(baseEnv);
   // Put the GCP pair in settings.json because GOOGLE_API_KEY takes precedence in the environment.
   const credential =
     auth.authMethod === "gemini-api-key" && auth.apiKey
@@ -275,10 +279,7 @@ export function antigravityUsageEnvironment(
   home: string | undefined,
   caBundlePath: string | undefined,
 ) {
-  const environment: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(baseEnv)) {
-    if (!removedEnvironmentKeys.has(key.toUpperCase())) environment[key] = value;
-  }
+  const environment = cleanAntigravityEnvironment(baseEnv);
   return {
     ...environment,
     ...(caBundlePath !== undefined &&

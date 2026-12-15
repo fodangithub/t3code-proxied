@@ -9,6 +9,7 @@ import type {
   ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,
   ProviderRuntimeModeLimit,
+  ProxySettings,
   ServerProvider,
   ServerProviderWorkspaceSnapshot,
 } from "@t3tools/contracts";
@@ -66,6 +67,16 @@ export interface ProviderInstance {
   readonly workspaceRescans?: Stream.Stream<string>;
   readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
+  /** Retire caches without interrupting existing work. */
+  readonly onProxyChanged?: () => Effect.Effect<void>;
+  /** One restart per shared backend, after its sessions drain. A failure stays pending. */
+  readonly proxyBackend?: {
+    readonly key: string;
+    readonly command: string;
+    readonly args: ReadonlyArray<string>;
+    readonly overrides: NodeJS.ProcessEnv;
+    readonly restart: (proxy: ProxySettings) => Effect.Effect<boolean>;
+  };
   /** Stops idle processes T3 keeps running from the binary an update is about to replace. */
   readonly beforeUpdate?: Effect.Effect<void>;
   /** Moves a long-lived service onto a newly updated binary before its version is read back. */

@@ -9,8 +9,14 @@ import {
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import {
+  attachExplicitProxyOverrides,
+  detectExplicitProxyOverrideNames,
+  hasActiveGlobalProxy,
+  matchesProxyCommandFilter,
+} from "@t3tools/shared/proxy";
+import { applyLiveGlobalProxyToChildEnv } from "../../proxy/GlobalProxy.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { copyExplicitProxyOverrides } from "@t3tools/shared/proxy";
 
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
@@ -43,12 +49,42 @@ export const makeClaudeEnvironment = Effect.fn("makeClaudeEnvironment")(function
   const homePath = config.homePath.trim();
   if (homePath.length === 0) return resolvedBaseEnv;
   const resolvedHomePath = yield* resolveClaudeHomePath(config);
-  return copyExplicitProxyOverrides(resolvedBaseEnv, {
+  return {
     ...resolvedBaseEnv,
     // Changing HOME hides macOS Keychain credentials; use CLAUDE_CONFIG_DIR to keep login access.
     CLAUDE_CONFIG_DIR: resolvedHomePath,
-  });
+  };
 });
+
+export function claudeProxyEnvironment(
+  input: Parameters<typeof applyLiveGlobalProxyToChildEnv>[0],
+  baseUrl?: unknown,
+) {
+  const env = applyLiveGlobalProxyToChildEnv(input);
+  const endpoint = typeof baseUrl === "string" ? baseUrl : env.ANTHROPIC_BASE_URL;
+  // Claude Code prefers HTTPS_PROXY even for a plain HTTP gateway. Preserve explicit
+  // provider choices and command exclusions, including an empty proxy opt-out.
+  if (
+    !endpoint ||
+    URL.parse(endpoint)?.protocol !== "http:" ||
+    !hasActiveGlobalProxy(input.proxy) ||
+    !input.proxy.httpProxy.trim() ||
+    matchesProxyCommandFilter(
+      input.proxy.commandFilter,
+      input.command,
+      input.args,
+      input.platform,
+    ) ||
+    detectExplicitProxyOverrideNames(input.env, input.hostEnv, false).some(
+      (name) => name.toUpperCase() === "HTTPS_PROXY",
+    )
+  )
+    return env;
+  const http = env.http_proxy ?? env.HTTP_PROXY;
+  const names = input.platform === "win32" ? ["HTTPS_PROXY"] : ["HTTPS_PROXY", "https_proxy"];
+  for (const key of names) env[key] = http;
+  return attachExplicitProxyOverrides(env, names);
+}
 
 // A Claude Code session that launched T3 exports these. A claude spawned with them acts as part of
 // that session: its session id, messaging socket and token, and effort.
@@ -92,10 +128,10 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   const settingsEntrypoint = (yield* readClaudeSettingsEnv(config, undefined, environment))
     .CLAUDE_CODE_ENTRYPOINT;
   return settingsEntrypoint
-    ? copyExplicitProxyOverrides(environment, {
+    ? {
         ...environment,
         CLAUDE_CODE_ENTRYPOINT: settingsEntrypoint,
-      })
+      }
     : environment;
 });
 

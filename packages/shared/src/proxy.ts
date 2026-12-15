@@ -1,8 +1,19 @@
 import { DEFAULT_PROXY_NO_PROXY, type ProxySettings } from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import type * as Ref from "effect/Ref";
 
 const LOOPBACK_NO_PROXY_ENTRIES = ["localhost", "127.0.0.1", "::1"] as const;
 
-const EXPLICIT_PROXY_OVERRIDE_GROUPS_SYMBOL = Symbol.for("t3.proxy.explicitOverrideGroups");
+/**
+ * Holds the live Global Proxy so provider packages can read the current settings without depending
+ * on the server's settings service. Undefined until a server installs one.
+ */
+export class LiveProxySettingsRef extends Context.Reference<Ref.Ref<ProxySettings> | undefined>(
+  "t3/proxy/LiveProxySettingsRef",
+  { defaultValue: () => undefined },
+) {}
+
+const explicitProxyNames = Symbol("explicitProxyNames");
 
 type ProxyEnvGroup = "http" | "https" | "noProxy";
 
@@ -247,7 +258,7 @@ export function applyGlobalProxyEnv(
   const values: Readonly<Record<ProxyEnvGroup, string>> = {
     http: proxy.httpProxy.trim(),
     https: proxy.httpsProxy.trim(),
-    noProxy: proxy.noProxy.trim(),
+    noProxy: effectiveServerNoProxy(proxy.noProxy),
   };
 
   const windows = options.platform === "win32";
@@ -316,47 +327,30 @@ export function activeGlobalProxyEnvNames(proxy: ProxySettings | undefined): Rea
   return names;
 }
 
-/**
- * Records which proxy env groups were explicitly configured on a provider instance env object
- * using a non-enumerable symbol (invisible to Object.keys, JSON.stringify, tests, and child_process).
- */
+// Adapter environment spreads must keep explicit overrides even when they match the host.
+// Symbol keys survive spreads but are never serialized or exported to the child.
 export function attachExplicitProxyOverrides(
   env: NodeJS.ProcessEnv,
   explicitVariableNames: Iterable<string>,
 ): NodeJS.ProcessEnv {
-  const groups = collectProxyOverrideGroups(explicitVariableNames);
-  if (groups.size === 0) return env;
-  const existing = readExplicitProxyOverrideGroups(env);
-  const merged = existing ? new Set([...existing, ...groups]) : groups;
-  Object.defineProperty(env, EXPLICIT_PROXY_OVERRIDE_GROUPS_SYMBOL, {
-    value: merged,
-    enumerable: false,
-    configurable: true,
-  });
-  return env;
+  const names = new Set(readExplicitProxyNames(env));
+  for (const name of explicitVariableNames) {
+    if (proxyEnvGroupForName(name) !== undefined) names.add(name);
+  }
+  return names.size === 0 ? env : { ...env, [explicitProxyNames]: names };
 }
 
-export function copyExplicitProxyOverrides(
-  source: NodeJS.ProcessEnv,
-  target: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
-  const existing = readExplicitProxyOverrideGroups(source);
-  if (!existing || existing.size === 0) return target;
-  Object.defineProperty(target, EXPLICIT_PROXY_OVERRIDE_GROUPS_SYMBOL, {
-    value: existing,
-    enumerable: false,
-    configurable: true,
-  });
-  return target;
+function readExplicitProxyNames(
+  env: { readonly [explicitProxyNames]?: ReadonlySet<string> } & Readonly<Record<string, unknown>>,
+) {
+  return env[explicitProxyNames];
 }
 
-function readExplicitProxyOverrideGroups(
-  env: NodeJS.ProcessEnv | undefined,
-): ReadonlySet<ProxyEnvGroup> | undefined {
-  if (!env) return undefined;
-  return (env as Record<symbol, ReadonlySet<ProxyEnvGroup> | undefined>)[
-    EXPLICIT_PROXY_OVERRIDE_GROUPS_SYMBOL
-  ];
+/** Only pass proxy overrides to a shared worker, never the instance's other secrets. */
+export function explicitProxyEnvironment(env: NodeJS.ProcessEnv) {
+  const overrides: NodeJS.ProcessEnv = {};
+  for (const name of readExplicitProxyNames(env) ?? []) overrides[name] = env[name];
+  return overrides;
 }
 
 /**
@@ -365,19 +359,12 @@ function readExplicitProxyOverrideGroups(
  * host `process.env` values copied into `commandEnv`.
  */
 export function detectExplicitProxyOverrideNames(
-  commandEnv: Readonly<Record<string, string | undefined>> | undefined,
+  commandEnv: Readonly<Record<string, unknown>> | undefined,
   hostEnv: NodeJS.ProcessEnv,
   extendEnv: boolean,
 ): ReadonlyArray<string> {
   if (!commandEnv) return [];
-  const names = new Set<string>();
-  const tagged = readExplicitProxyOverrideGroups(commandEnv);
-  if (tagged) {
-    for (const group of tagged) {
-      const [upper] = PROXY_ENV_GROUP_KEYS[group];
-      names.add(upper);
-    }
-  }
+  const names = new Set(readExplicitProxyNames(commandEnv));
   const hasPathKey = Object.keys(commandEnv).some((key) => key.toUpperCase() === "PATH");
   const isSparseOverlay = extendEnv && !hasPathKey && Object.keys(commandEnv).length < 16;
   for (const [key, value] of Object.entries(commandEnv)) {

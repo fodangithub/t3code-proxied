@@ -55,6 +55,14 @@ T3 Code can also run its own Codex runtime on a ChatGPT account connection. Open
 - **Usage limits**: Limit stops display the exhausted window, reset time, and (on workspace plans) whether credits or spend limits need adjustment.
 - **Feedback to OpenAI**: Send `/feedback <description>` in an existing Codex thread to upload conversation and Codex logs to OpenAI.
 
+## Proxy
+
+T3 Code normally starts its own Codex app-server. It uses the environment's Global Proxy and reconnects after a change when the session is idle.
+
+With **Launch arguments** set to `proxy`, Codex connects to the default daemon for that Codex home. T3 Code restarts it after its own sessions drain, including when you turn the proxy off. Other apps sharing that daemon can be interrupted. If the restart fails, opening a session retries it.
+
+With `proxy --sock <path>`, configure and restart the server that owns that socket yourself. The Codex restart command only controls the default daemon.
+
 ## OpenAI Chrome extension
 
 Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex thread. For remote environments, forward the remote page's port or use a reachable URL—T3 Code's built-in preview browser uses its own separate session.

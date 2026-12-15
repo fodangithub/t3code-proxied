@@ -132,7 +132,7 @@ export function AssistantSelectionToolbar({
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
     const position = resolveSelectionToolbarPosition({
       ...selection.placement,
-      size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
+      size: toolbar.getBoundingClientRect(),
       viewport,
     });
     toolbar.style.left = `${position.x}px`;
@@ -161,8 +161,8 @@ export function AssistantSelectionToolbar({
       const common = captured.range.commonAncestorContainer;
       const walker = view.document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
       let node = common.nodeType === Node.TEXT_NODE ? common : walker.nextNode();
-      let visible = false;
-      for (; node && !visible; node = walker.nextNode()) {
+      let anchorLeft: number | undefined;
+      for (; node && anchorLeft === undefined; node = walker.nextNode()) {
         if (!captured.range.intersectsNode(node)) continue;
         if (node.parentElement && getComputedStyle(node.parentElement).userSelect === "none")
           continue;
@@ -197,9 +197,11 @@ export function AssistantSelectionToolbar({
             bottom: clipY ? top + element.clientHeight : Infinity,
           });
         }
-        visible = lines.some((line) => isSelectionRectVisible(line, clips));
+        // A wrapped selection's bounding box can start far to the left of its first line.
+        const firstLine = lines.find((line) => isSelectionRectVisible(line, clips));
+        if (firstLine) anchorLeft = Math.max(firstLine.left, ...clips.map((clip) => clip.left));
       }
-      if (!visible) {
+      if (anchorLeft === undefined) {
         clear();
         return;
       }
@@ -216,8 +218,7 @@ export function AssistantSelectionToolbar({
         placement: {
           bounds: viewportRect,
           selection: rect,
-          // The message's own edge, so every selection in it shows the actions in one column.
-          anchorLeft: captured.source.getBoundingClientRect().left,
+          anchorLeft,
         },
       });
     };

@@ -115,6 +115,31 @@ it.effect("closeIdle stops an idle server at once but leaves a borrowed one runn
   }),
 );
 
+it.effect("a proxy change replaces a borrowed server without interrupting its work", () =>
+  Effect.gen(function* () {
+    const { runtime, started, closes } = yield* makeRuntime;
+    const release = yield* Deferred.make<void>();
+    const owner = yield* OpenCodeServerOwner.make({
+      binaryPath: "opencode",
+      directory: "/project",
+    }).pipe(Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, runtime));
+    const old = yield* owner
+      .withServer((server) => Deferred.await(release).pipe(Effect.as(server.url)))
+      .pipe(Effect.forkChild);
+    yield* Deferred.await(started);
+    yield* owner.retire;
+    const borrow = owner.withServer((server) => Effect.succeed(server.url));
+    expect(yield* borrow).toBe("http://127.0.0.1:2");
+    expect(yield* Ref.get(closes)).toBe(0);
+    yield* Deferred.succeed(release, undefined);
+    expect(yield* Fiber.join(old)).toBe("http://127.0.0.1:1");
+    expect(yield* Ref.get(closes)).toBe(1);
+    expect(yield* borrow).toBe("http://127.0.0.1:2");
+    yield* owner.retire;
+    expect(yield* Ref.get(closes)).toBe(2);
+  }).pipe(Effect.scoped),
+);
+
 it.effect("retries a failed start and closes on owner scope shutdown", () =>
   Effect.gen(function* () {
     const testRuntime = yield* makeRuntime;

@@ -115,6 +115,9 @@ function layerExecutorFor(input: {
       ProviderSessionManager.ProviderSessionManagerV2,
       ProviderSessionManager.ProviderSessionManagerV2.of({
         shutdown: Effect.void,
+        onProxyChanged: () => Effect.void,
+        subscribeProxyRestartPrompts: () => Stream.empty,
+        answerProxyRestartPrompt: () => Effect.succeed({ answered: false }),
         checkCompatible: () => Effect.void,
         open: () => Effect.die("unused open"),
         get: () => Effect.succeedNone,

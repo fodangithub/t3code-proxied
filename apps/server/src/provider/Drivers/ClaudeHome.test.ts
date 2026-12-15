@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import {
+  claudeProxyEnvironment,
   makeClaudeCapabilitiesCacheKey,
   makeClaudeContinuationGroupKey,
   makeClaudeEnvironment,
@@ -15,6 +16,30 @@ import {
 } from "./ClaudeHome.ts";
 
 it.layer(NodeServices.layer)("ClaudeHome", (it) => {
+  it("uses the HTTP proxy for a plain HTTP gateway and leaves explicit choices intact", () => {
+    const input = {
+      env: { ANTHROPIC_BASE_URL: "http://gateway.local" },
+      hostEnv: {},
+      command: "claude.exe",
+      args: [],
+      platform: "win32" as const,
+      proxy: {
+        enabled: true,
+        httpProxy: "http://plain:1",
+        httpsProxy: "http://secure:2",
+        noProxy: "",
+        commandFilter: [],
+      },
+    };
+    expect(claudeProxyEnvironment(input).HTTPS_PROXY).toBe(input.proxy.httpProxy);
+    expect(claudeProxyEnvironment(input, "https://api.example").HTTPS_PROXY).toBe(
+      input.proxy.httpsProxy,
+    );
+    expect(
+      claudeProxyEnvironment({ ...input, env: { ...input.env, HTTPS_PROXY: "" } }).HTTPS_PROXY,
+    ).toBe("");
+  });
+
   describe("Claude home resolution", () => {
     it.effect("resolves configured Claude HOME and stamps continuation/cache keys with it", () =>
       Effect.gen(function* () {

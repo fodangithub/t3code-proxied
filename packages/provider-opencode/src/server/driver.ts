@@ -2,6 +2,7 @@ import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/sna
 import {
   ProviderDriverKind,
   settingsSecretLiteral,
+  type ProxySettings,
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import { OpenCodeSettings } from "../settings.ts";
@@ -17,6 +18,7 @@ import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -31,6 +33,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { explicitProxyEnvironment, LiveProxySettingsRef } from "@t3tools/shared/proxy";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as OpenCodeAdapterV2 from "./adapter.ts";
 import * as OpenCode2AdapterV2 from "./v2/adapter.ts";
@@ -69,7 +72,7 @@ import {
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import * as OpenCode2Client from "./v2/OpenCode2Client.ts";
 import * as OpenCode2Server from "./v2/OpenCode2Server.ts";
-import { replaceOutdatedService } from "./v2/OpenCode2Service.ts";
+import { replaceLocalService } from "./v2/OpenCode2Service.ts";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
@@ -726,14 +729,27 @@ export const OpenCodeDriver: ProviderDriver<
           );
 
     const serverUrl = effectiveConfig.serverUrl.trim();
+    const liveProxy = yield* LiveProxySettingsRef;
+    const replaceService = (reason: "update" | "proxy", proxy: ProxySettings | undefined) =>
+      replaceLocalService({
+        binaryPath: effectiveConfig.binaryPath,
+        serverUrl,
+        environment: processEnv,
+        proxy,
+        reason,
+      }).pipe(
+        Effect.ensuring(openCode2Server.forget),
+        Effect.provideService(AgentScope, agentScope),
+        Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, pathService),
+      );
     const afterUpdate =
       serverUrl.length > 0
-        ? replaceOutdatedService({
-            binaryPath: effectiveConfig.binaryPath,
-            serverUrl,
-            environment: processEnv,
+        ? Effect.gen(function* () {
+            const proxy = liveProxy === undefined ? undefined : yield* Ref.get(liveProxy);
+            yield* replaceService("update", proxy);
           }).pipe(
-            Effect.ensuring(openCode2Server.forget),
             Effect.mapError(
               (cause) =>
                 new ProviderDriverError({
@@ -743,10 +759,6 @@ export const OpenCodeDriver: ProviderDriver<
                   cause,
                 }),
             ),
-            Effect.provideService(AgentScope, agentScope),
-            Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, openCodeRuntime),
-            Effect.provideService(FileSystem.FileSystem, fileSystem),
-            Effect.provideService(Path.Path, pathService),
           )
         : Effect.void;
 
@@ -950,6 +962,27 @@ export const OpenCodeDriver: ProviderDriver<
             ),
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
+      onProxyChanged: () => Effect.andThen(serverOwner.retire, openCode2Server.retire),
+      ...(enabled && isLocalOpenCodeServerUrl(serverUrl)
+        ? {
+            proxyBackend: {
+              key: `opencode:${URL.parse(serverUrl)?.origin}`,
+              command: effectiveConfig.binaryPath,
+              args: ["serve", "--service"],
+              overrides: explicitProxyEnvironment(processEnv),
+              restart: (proxy: ProxySettings) =>
+                replaceService("proxy", proxy).pipe(
+                  Effect.timeout("30 seconds"),
+                  Effect.as(true),
+                  Effect.catch(() =>
+                    Effect.logWarning("OpenCode service proxy restart failed.").pipe(
+                      Effect.as(false),
+                    ),
+                  ),
+                ),
+            },
+          }
+        : {}),
       // On Windows a running server locks the executable the installer must replace.
       beforeUpdate: Effect.all([serverOwner.closeIdle, openCode2Server.closeIdle], {
         concurrency: "unbounded",

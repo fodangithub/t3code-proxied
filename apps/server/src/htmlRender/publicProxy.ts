@@ -2,7 +2,11 @@ import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
+import { LiveProxySettingsRef } from "@t3tools/shared/proxy";
 import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
+
+import { openProxyTunnel, proxyForHost } from "../outboundHttp.ts";
 
 const LOCAL_ADDRESSES = new NodeNet.BlockList();
 for (const [network, prefix] of [
@@ -106,6 +110,19 @@ const refuse = (client: NodeNet.Socket, code: number) => {
   client.end(reply(code), () => client.destroy());
 };
 
+// Tries every checked address through the proxy, so a broken IPv6 route does not block IPv4.
+const tunnelThrough = async (
+  proxyUrl: string,
+  addresses: ReadonlyArray<{ readonly address: string }>,
+  port: number,
+) => {
+  for (const { address } of addresses) {
+    const tunnel = await openProxyTunnel({ proxyUrl, host: address, port }).catch(() => undefined);
+    if (tunnel !== undefined) return tunnel;
+  }
+  return undefined;
+};
+
 const readRequest = (data: Buffer) => {
   if (data.length < 5) return "short" as const;
   if (data[0] !== 5 || data[2] !== 0) return undefined;
@@ -124,8 +141,7 @@ const readRequest = (data: Buffer) => {
   return { command: data[1], host, port: data.readUInt16BE(end - 2), rest: data.subarray(end) };
 };
 
-/** Covers requests Chrome's Local Network Access misses, including speculation prefetches. */
-export const publicProxy = Effect.acquireRelease(
+const acquire = Effect.flatMap(LiveProxySettingsRef, (proxyRef) =>
   Effect.callback<
     {
       readonly server: NodeNet.Server;
@@ -171,29 +187,41 @@ export const publicProxy = Effect.acquireRelease(
           early.push(chunk);
         };
         client.on("data", holdEarly);
-        void publicAddresses(request.host, fakeIpHosts).then((addresses) => {
+        void publicAddresses(request.host, fakeIpHosts).then(async (addresses) => {
           if (client.destroyed) return;
           client.off("data", holdEarly);
           if (addresses === undefined) return refuse(client, 2);
           client.pause();
-          // Try all checked addresses so broken IPv6 routes do not block IPv4 access.
-          const upstream = track(
-            NodeNet.connect({
-              host: request.host,
-              port: request.port,
-              autoSelectFamily: true,
-              lookup: (_host, options, callback) =>
-                options.all
-                  ? callback(null, addresses)
-                  : callback(null, addresses[0]!.address, addresses[0]!.family),
-            }),
-          );
-          upstream.once("connect", () => {
+          const proxyUrl =
+            proxyRef === undefined
+              ? undefined
+              : proxyForHost(Ref.getUnsafe(proxyRef), request.host, request.port);
+          const upstream =
+            proxyUrl === undefined
+              ? // Try all checked addresses so broken IPv6 routes do not block IPv4 access.
+                NodeNet.connect({
+                  host: request.host,
+                  port: request.port,
+                  autoSelectFamily: true,
+                  lookup: (_host, options, callback) =>
+                    options.all
+                      ? callback(null, addresses)
+                      : callback(null, addresses[0]!.address, addresses[0]!.family),
+                })
+              : // A tunnel keeps the checked addresses: the proxy dials a literal IP, so a
+                // second lookup cannot rebind to a local address.
+                await tunnelThrough(proxyUrl, addresses, request.port);
+          if (upstream === undefined) return client.destroy();
+          track(upstream);
+          const start = () => {
             client.write(reply(0));
             for (const chunk of early) upstream.write(chunk);
             upstream.pipe(client);
             client.pipe(upstream);
-          });
+          };
+          // A tunnel socket is already connected.
+          if (upstream.connecting) upstream.once("connect", start);
+          else start();
           upstream.on("close", () => client.destroy());
           client.on("close", () => upstream.destroy());
         });
@@ -209,11 +237,14 @@ export const publicProxy = Effect.acquireRelease(
       resume(Effect.succeed({ server, sockets, fakeIpHosts }));
     });
   }),
-  ({ server, sockets }) =>
-    Effect.callback<void>((resume) => {
-      for (const socket of sockets) socket.destroy();
-      server.close(() => resume(Effect.void));
-    }),
+);
+
+/** Covers requests Chrome's Local Network Access misses, including speculation prefetches. */
+export const publicProxy = Effect.acquireRelease(acquire, ({ server, sockets }) =>
+  Effect.callback<void>((resume) => {
+    for (const socket of sockets) socket.destroy();
+    server.close(() => resume(Effect.void));
+  }),
 ).pipe(
   Effect.map(({ server, fakeIpHosts }) => {
     const address = server.address();

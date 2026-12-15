@@ -1,5 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
+import { DEFAULT_PROXY_SETTINGS } from "@t3tools/contracts";
+import { attachExplicitProxyOverrides } from "@t3tools/shared/proxy";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,7 +9,7 @@ import * as Path from "effect/Path";
 import { expect, vi } from "vite-plus/test";
 
 import * as OpenCodeRuntime from "../OpenCodeRuntime.ts";
-import { replaceOutdatedService } from "./OpenCode2Service.ts";
+import { replaceLocalService } from "./OpenCode2Service.ts";
 
 const service = vi.hoisted(() => ({ discover: vi.fn(), stop: vi.fn(), ensure: vi.fn() }));
 vi.mock("@opencode/client/effect/service", () => ({ Service: service }));
@@ -17,7 +19,74 @@ const runtimeWithBinaryVersion = (stdout: string) =>
     runOpenCodeCommand: () => Effect.succeed({ stdout, stderr: "", code: 0 }),
   }) as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"];
 
-it.layer(NodeServices.layer)("replaceOutdatedService", (it) => {
+it.layer(NodeServices.layer)("replaceLocalService", (it) => {
+  it.effect(
+    "hands off a local service with launch-only proxy values and preserves its own settings",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped();
+        const configFile = path.join(home, "service.json");
+        const contents = JSON.stringify({
+          env: { HTTPS_PROXY: "http://user:1", NO_PROXY: "internal" },
+        });
+        yield* fs.writeFileString(configFile, contents);
+        const serverUrl = "http://127.0.0.1:49374";
+        service.discover.mockReturnValue(Effect.succeed({ url: serverUrl }));
+        service.stop.mockReturnValue(Effect.void);
+        service.ensure.mockReturnValue(Effect.void);
+        const binaryPath = yield* HostProcess.ExecutablePath;
+        const environment = attachExplicitProxyOverrides(
+          {
+            HOME: home,
+            OPENCODE_CONFIG_DIR: home,
+            NO_PROXY: "",
+          },
+          ["NO_PROXY"],
+        );
+        const run = (proxy: typeof DEFAULT_PROXY_SETTINGS) =>
+          replaceLocalService({
+            binaryPath,
+            serverUrl,
+            environment,
+            reason: "proxy",
+            proxy,
+          }).pipe(
+            Effect.provideService(
+              OpenCodeRuntime.OpenCodeRuntime,
+              runtimeWithBinaryVersion("opencode v2.5.1"),
+            ),
+          );
+        const proxy = {
+          ...DEFAULT_PROXY_SETTINGS,
+          enabled: true,
+          httpProxy: "http://test:2",
+          httpsProxy: "http://test:3",
+        };
+        yield* run(proxy);
+        expect(service.stop).toHaveBeenCalledWith(expect.objectContaining({ pty: "handoff" }));
+        expect(service.ensure).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            command: [binaryPath, "serve", "--service"],
+            env: expect.objectContaining({
+              HTTP_PROXY: proxy.httpProxy,
+              HTTPS_PROXY: proxy.httpsProxy,
+              NO_PROXY: "",
+            }),
+          }),
+        );
+        yield* run(DEFAULT_PROXY_SETTINGS);
+        expect(service.ensure).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            env: expect.objectContaining({ HTTPS_PROXY: "http://user:1", NO_PROXY: "" }),
+          }),
+        );
+        expect(yield* fs.readFileString(configFile)).toBe(contents);
+        vi.clearAllMocks();
+      }),
+  );
+
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "replaces only this install's 2.x service, keeping its configured env",
     () =>
@@ -41,7 +110,8 @@ it.layer(NodeServices.layer)("replaceOutdatedService", (it) => {
         );
         const file = path.join(home, ".local", "state", "opencode", "service.json");
         const run = (binary: string, serverUrl = "http://127.0.0.1:49374") =>
-          replaceOutdatedService({
+          replaceLocalService({
+            reason: "update",
             binaryPath: "opencode",
             serverUrl,
             environment,

@@ -35,6 +35,7 @@ T3CODE_HOST=127.0.0.1
 
 - `PATH`, `T3CODE_HOME`, `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
 - Run `t3 service restart` after editing (and `chmod 600 ~/.t3/service.env` if it holds secrets).
+- The service's own environment comes from here, not from the Global Proxy settings a connected client changes. The server applies the Global Proxy at runtime to its own requests and to the agents, terminals, and commands it starts; the launcher and any other process the service starts outside the server keep this environment. Add `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` here, then run `t3 service restart`, when those processes must reach the network through a proxy.
 
 ## Platform support
 

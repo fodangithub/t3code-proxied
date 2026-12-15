@@ -145,7 +145,12 @@ export const layer = Layer.effect(
         }),
     );
     // The SDK picks the agent transport per process, so no provider instance can own this.
-    const useHttp1ForAgent = yield* readCursorCliUseHttp1ForAgent;
+    // Node's environment proxy covers fetch and HTTP/1, but the SDK's HTTP/2 sockets go direct.
+    const env = yield* HostProcess.Environment;
+    const useHttp1ForAgent =
+      (env.NODE_USE_ENV_PROXY === "1" &&
+        Boolean(env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy)) ||
+      (yield* readCursorCliUseHttp1ForAgent);
     let configured = false;
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {

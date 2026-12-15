@@ -1,16 +1,22 @@
 import { Service } from "@opencode/client/effect/service";
+import type { ProxySettings } from "@t3tools/contracts";
+import {
+  applyGlobalProxyEnv,
+  explicitProxyEnvironment,
+  stripOppositeCaseProxyVarsForOverrides,
+} from "@t3tools/shared/proxy";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import * as OpenCodeRuntime from "../OpenCodeRuntime.ts";
 import { probeOpenCodeBinary } from "../versionProbe.ts";
 
-const decodeServiceConfig = Schema.decodeUnknownOption(
+const decodeServiceConfig = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({ env: Schema.optional(Schema.Record(Schema.String, Schema.String)) }),
   ),
@@ -23,6 +29,7 @@ function isRegisteredService(registeredUrl: string, serverUrl: string): boolean 
     registered === null ||
     configured === null ||
     registered.protocol !== configured.protocol ||
+    registered.pathname !== configured.pathname ||
     registered.port !== configured.port
   ) {
     return false;
@@ -39,11 +46,13 @@ function isRegisteredService(registeredUrl: string, serverUrl: string): boolean 
  * Replaces the way the TUI's restart does, which hands persistent terminals to the new process.
  * `opencode service restart` shuts them down instead.
  */
-export const replaceOutdatedService = Effect.fn("OpenCode2Service.replaceOutdatedService")(
+export const replaceLocalService = Effect.fn("OpenCode2Service.replaceLocalService")(
   function* (input: {
     readonly binaryPath: string;
     readonly serverUrl: string;
     readonly environment: NodeJS.ProcessEnv;
+    readonly proxy?: ProxySettings | undefined;
+    readonly reason: "update" | "proxy";
   }) {
     const { generation, version } = yield* probeOpenCodeBinary(input.binaryPath, input.environment);
     if (generation !== "v2") return;
@@ -63,7 +72,11 @@ export const replaceOutdatedService = Effect.fn("OpenCode2Service.replaceOutdate
 
     // Configured variables below can change PATH, which a bare name would then resolve against.
     const executable = yield* resolveCommandPath(input.binaryPath, { env: input.environment });
-    if (executable === null) return;
+    if (executable === null)
+      return yield* new OpenCodeRuntime.OpenCodeRuntimeError({
+        operation: "service",
+        detail: "OpenCode executable not found.",
+      });
     // A scope of its own keeps the service alive when T3 Code's systemd unit stops.
     const launch = yield* (yield* AgentScope).wrap({
       command: executable,
@@ -80,7 +93,10 @@ export const replaceOutdatedService = Effect.fn("OpenCode2Service.replaceOutdate
     });
     // The service spawns without a shell; stopping it first would leave nothing running.
     if (command.shell) {
-      return yield* Effect.logWarning("OpenCode service cannot be replaced through a shell shim");
+      return yield* new OpenCodeRuntime.OpenCodeRuntimeError({
+        operation: "service",
+        detail: "OpenCode service cannot be replaced through a shell shim.",
+      });
     }
 
     const config = yield* fileSystem
@@ -91,15 +107,32 @@ export const replaceOutdatedService = Effect.fn("OpenCode2Service.replaceOutdate
           "service.json",
         ),
       )
-      .pipe(Effect.option, Effect.map(Option.flatMap(decodeServiceConfig)));
-    // The CLI passes configured variables but never lets them move the registration file.
-    const { XDG_STATE_HOME: _state, ...configured } = Option.getOrUndefined(config)?.env ?? {};
-    const env: Record<string, string> = {};
-    for (const [name, value] of Object.entries({ ...input.environment, ...configured })) {
-      if (value !== undefined) env[name] = value;
+      .pipe(
+        Effect.flatMap(decodeServiceConfig),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
+      );
+    const { XDG_STATE_HOME: _state, ...configured } = config?.env ?? {};
+    const platform = yield* HostProcess.Platform;
+    const overrides = explicitProxyEnvironment(input.environment);
+    const explicitOverrideNames = Object.keys(overrides);
+    const base = { ...input.environment, ...configured };
+    for (const name of Object.keys(base)) {
+      if (platform === "win32" && explicitOverrideNames.includes(name.toUpperCase()))
+        delete base[name];
     }
+    // Overlay only at launch. The user's service.json remains the source of truth on disable.
+    const env = applyGlobalProxyEnv(
+      stripOppositeCaseProxyVarsForOverrides(
+        { ...base, ...overrides },
+        explicitOverrideNames,
+        platform,
+      ),
+      input.proxy,
+      { platform, command: input.binaryPath, args: ["serve", "--service"], explicitOverrideNames },
+    );
 
-    if ((yield* Service.discover({ file, version })) !== undefined) return;
+    if (input.reason === "update" && (yield* Service.discover({ file, version })) !== undefined)
+      return;
 
     // `ensure` with a version would kill every new service whose version never matches the probe,
     // and being interrupted between the stop and the start would leave no service running.

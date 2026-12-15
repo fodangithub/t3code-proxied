@@ -218,7 +218,7 @@ import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
-import { applyLiveGlobalProxyToChildEnv, LiveGlobalProxyRef } from "../../proxy/GlobalProxy.ts";
+import { LiveGlobalProxyRef } from "../../proxy/GlobalProxy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
@@ -226,6 +226,7 @@ import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
 import {
   claudeLocalSettingsDirectory,
   claudeSignedOutMessage,
+  claudeProxyEnvironment,
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
@@ -1987,14 +1988,19 @@ export const layerQueryRunner: Layer.Layer<
       }
       const proxyRef = yield* LiveGlobalProxyRef;
       const currentProxy = proxyRef === undefined ? undefined : yield* Ref.get(proxyRef);
-      const sessionEnv = applyLiveGlobalProxyToChildEnv({
-        env: sdkOptions.env ?? hostEnvironment,
-        command: sdkOptions.pathToClaudeCodeExecutable ?? "claude",
-        args: [],
-        proxy: currentProxy,
-        hostEnv: hostEnvironment,
-        platform,
-      });
+      const sessionEnv = claudeProxyEnvironment(
+        {
+          env: sdkOptions.env ?? hostEnvironment,
+          command: sdkOptions.pathToClaudeCodeExecutable ?? "claude",
+          args: [],
+          proxy: currentProxy,
+          hostEnv: hostEnvironment,
+          platform,
+        },
+        typeof sdkOptions.settings === "object"
+          ? sdkOptions.settings?.env?.ANTHROPIC_BASE_URL
+          : undefined,
+      );
       const queryOptions = {
         ...sdkOptions,
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),

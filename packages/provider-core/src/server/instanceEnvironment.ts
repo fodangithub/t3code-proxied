@@ -1,7 +1,7 @@
 import type { ProviderInstanceEnvironment } from "@t3tools/contracts";
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { attachExplicitProxyOverrides, copyExplicitProxyOverrides } from "@t3tools/shared/proxy";
+import { attachExplicitProxyOverrides } from "@t3tools/shared/proxy";
 import { vendorCliInstallDirectories } from "@t3tools/shared/vendorCliInstall";
 import * as Effect from "effect/Effect";
 
@@ -37,7 +37,7 @@ export const withVendorCliInstallPath = Effect.fnUntraced(function* (
     env: installEnv,
   }).filter((directory) => !present.has(normalize(directory)));
   if (missing.length === 0) return env;
-  return copyExplicitProxyOverrides(env, { ...env, [key]: [current, ...missing].join(delimiter) });
+  return { ...env, [key]: [current, ...missing].join(delimiter) };
 });
 
 export const mergeProviderInstanceEnvironment = Effect.fn(function* (
@@ -70,6 +70,6 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   }
   return attachExplicitProxyOverrides(
     next,
-    environment.map((variable) => variable.name),
+    environment.map(({ name }) => (windows ? name.toUpperCase() : name)),
   );
 });

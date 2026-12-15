@@ -1,10 +1,14 @@
-import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts";
+import {
+  DEFAULT_PROXY_SETTINGS,
+  type ProviderInstanceId,
+  type ProxySettings,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   applyGlobalProxyEnv,
-  copyExplicitProxyOverrides,
   detectExplicitProxyOverrideNames,
   hasActiveGlobalProxy,
+  LiveProxySettingsRef as LiveGlobalProxyRef,
   stripOppositeCaseProxyVarsForOverrides,
 } from "@t3tools/shared/proxy";
 import * as Context from "effect/Context";
@@ -27,15 +31,8 @@ export class GlobalProxy extends Context.Service<
   }
 >()("t3/proxy/GlobalProxy") {}
 
-/**
- * Optional reference holding the live proxy Ref so lower-level infrastructure layers
- * (such as the server's ChildProcessSpawner) can read the current Global Proxy without
- * circular layer dependencies on ServerSettingsService.
- */
-export class LiveGlobalProxyRef extends Context.Reference<Ref.Ref<ProxySettings> | undefined>(
-  "t3/proxy/LiveGlobalProxyRef",
-  { defaultValue: () => undefined },
-) {}
+/** Provider packages read this same reference, so it lives in shared instead of the server. */
+export { LiveGlobalProxyRef };
 
 const unwrapArg = (arg: string | Redacted.Redacted<string>): string =>
   Redacted.isRedacted(arg) ? Redacted.value(arg) : arg;
@@ -44,17 +41,33 @@ function unwrapEffectiveCommand(
   command: string,
   args: ReadonlyArray<string>,
 ): { readonly command: string; readonly args: ReadonlyArray<string> } {
-  const base = command.split(/[\\/]+/u).at(-1);
-  // On Linux, agentScope wraps commands in `systemd-run ... -- <real-command> <real-args>`.
-  if (base === "systemd-run") {
-    const separator = args.indexOf("--");
-    if (separator >= 0 && separator + 1 < args.length) {
-      return { command: args[separator + 1]!, args: args.slice(separator + 2) };
-    }
-  }
-  // On POSIX, ClaudeAdapterV2 wraps Claude in `/bin/sh -c <script> t3-claude <cwd> <command> <args>`.
-  if (base === "sh" && args[0] === "-c" && args[2] === "t3-claude" && args.length >= 5) {
-    return { command: args[4]!, args: args.slice(5) };
+  // AgentScope can nest systemd-run inside its shell trampoline. Match the provider command.
+  while (args.length > 0) {
+    const base = command.split(/[\\/]+/u).at(-1);
+    let index: number;
+    if (base === "systemd-run") {
+      const separator = args.indexOf("--");
+      if (separator < 0) break;
+      index = separator + 1;
+    } else if (base === "sh" && args[0] === "-c") {
+      switch (args[2]) {
+        case "t3-agent":
+          index = args[4]?.split(/[\\/]+/u).at(-1) === "systemd-run" ? 4 : 3;
+          break;
+        case "t3-claude":
+          index = 4;
+          break;
+        case "t3-acp-cgroup-wrapper":
+          index = 5;
+          break;
+        default:
+          return { command, args };
+      }
+    } else break;
+    const nested = args[index];
+    if (nested === undefined) break;
+    command = nested;
+    args = args.slice(index + 1);
   }
   return { command, args };
 }
@@ -107,7 +120,6 @@ function extractPlainEnvEntries(env: ChildProcessEnvRecord | undefined): {
     if (Redacted.isRedacted(value)) redacted[key] = value;
     else plain[key] = value;
   }
-  copyExplicitProxyOverrides(env as NodeJS.ProcessEnv, plain);
   return { plain, redacted };
 }
 
@@ -120,10 +132,11 @@ function withProxyOnStandardCommand(
   if (!hasActiveGlobalProxy(proxy)) return input;
   const rawArgs = input.args.map(unwrapArg);
   const effective = unwrapEffectiveCommand(input.command, rawArgs);
-  const extendEnv = input.options.extendEnv ?? true;
+  // Effect replaces the environment when a command supplies one, unless it opts into merging.
+  const extendEnv = input.options.env === undefined || input.options.extendEnv === true;
   const { plain, redacted } = extractPlainEnvEntries(input.options.env);
   const explicitOverrideNames = detectExplicitProxyOverrideNames(
-    input.options.env === undefined ? undefined : plain,
+    input.options.env,
     hostEnv,
     extendEnv,
   );
@@ -186,8 +199,14 @@ export const layerProxySpawner = Layer.effect(
   }),
 );
 
-const make = Effect.fn("GlobalProxy.make")(function* (onProxyChanged?: () => Effect.Effect<void>) {
+type OnProxyChanged = (
+  affects: (id: ProviderInstanceId) => boolean,
+  proxy: ProxySettings,
+) => Effect.Effect<void>;
+
+const make = Effect.fn("GlobalProxy.make")(function* (onProxyChanged?: OnProxyChanged) {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const platform = yield* HostProcess.Platform;
   const sharedRef = yield* LiveGlobalProxyRef;
   const settingsChanges = yield* serverSettings.subscribeChanges;
   const initialProxy = yield* serverSettings.getSettings.pipe(
@@ -198,16 +217,35 @@ const make = Effect.fn("GlobalProxy.make")(function* (onProxyChanged?: () => Eff
   yield* Ref.set(proxyRef, initialProxy);
   yield* Effect.sync(() => configureOutboundProxyDispatcher(initialProxy));
 
-  yield* settingsChanges.pipe(
+  // The settings service reloads once its file watcher is armed. Include changes between
+  // the early startup read and that reload even if there was no filesystem event.
+  const afterStartup = Stream.fromEffect(
+    serverSettings.ready.pipe(Effect.andThen(serverSettings.getSettings)),
+  ).pipe(Stream.catch(() => Stream.empty));
+  yield* Stream.concat(afterStartup, settingsChanges).pipe(
     Stream.runForEach((nextSettings) =>
       Effect.gen(function* () {
         const previous = yield* Ref.get(proxyRef);
         const next = nextSettings.proxy;
         if (Equal.equals(previous, next)) return;
         yield* Ref.set(proxyRef, next);
+        if (!hasActiveGlobalProxy(previous) && !hasActiveGlobalProxy(next)) return;
         yield* Effect.sync(() => configureOutboundProxyDispatcher(next));
         if (onProxyChanged !== undefined) {
-          yield* onProxyChanged().pipe(
+          const affects = (id: ProviderInstanceId) => {
+            const explicitOverrideNames = nextSettings.providerInstances[id]?.environment?.map(
+              ({ name }) => name,
+            );
+            const options = { platform, explicitOverrideNames };
+            const before = applyGlobalProxyEnv({}, previous, options);
+            const after = applyGlobalProxyEnv({}, next, options);
+            return (
+              !Equal.equals(before, after) ||
+              (Object.keys(after).length > 0 &&
+                !Equal.equals(previous.commandFilter, next.commandFilter))
+            );
+          };
+          yield* onProxyChanged(affects, next).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("Failed to refresh providers after proxy settings change", {
                 cause,
@@ -223,5 +261,5 @@ const make = Effect.fn("GlobalProxy.make")(function* (onProxyChanged?: () => Eff
   return GlobalProxy.of({ get: Ref.get(proxyRef) });
 });
 
-export const layer = (onProxyChanged?: () => Effect.Effect<void>) =>
+export const layer = (onProxyChanged?: OnProxyChanged) =>
   Layer.effect(GlobalProxy, make(onProxyChanged));

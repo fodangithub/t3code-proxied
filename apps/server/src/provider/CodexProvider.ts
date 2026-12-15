@@ -871,6 +871,46 @@ export const probeCodexCliVersion = Effect.fn("probeCodexCliVersion")(
   ),
 );
 
+// A hung restart must not hold the proxy change that awaits it.
+const CODEX_DAEMON_RESTART_TIMEOUT = Duration.seconds(30);
+
+export const restartCodexAppServerDaemon = Effect.fn("CodexProvider.restartCodexAppServerDaemon")(
+  function* (input: {
+    readonly binaryPath: string;
+    readonly homePath?: string | undefined;
+    readonly environment?: NodeJS.ProcessEnv | undefined;
+  }) {
+    const environment = yield* codexProcessEnvironment(input);
+    const spawnCommand = yield* resolveSpawnCommand(
+      input.binaryPath,
+      ["app-server", "daemon", "restart"],
+      { env: environment, extendEnv: false },
+    );
+    const result = yield* spawnAndCollect(
+      input.binaryPath,
+      ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+        cwd: process.cwd(),
+        env: environment,
+        extendEnv: false,
+        forceKillAfter: CODEX_APP_SERVER_PROBE_FORCE_KILL_AFTER,
+        shell: spawnCommand.shell,
+      }),
+    );
+    if (result.code !== 0) {
+      yield* Effect.logWarning("Codex app-server daemon restart failed.", { code: result.code });
+      return false;
+    }
+    return true;
+  },
+  (effect) =>
+    effect.pipe(
+      Effect.timeout(CODEX_DAEMON_RESTART_TIMEOUT),
+      Effect.catch(() =>
+        Effect.logWarning("Codex app-server daemon restart did not finish.").pipe(Effect.as(false)),
+      ),
+    ),
+);
+
 export const resolveCodexAppServerArgs = Effect.fn("resolveCodexAppServerArgs")(function* (input: {
   readonly binaryPath: string;
   readonly homePath?: string | undefined;

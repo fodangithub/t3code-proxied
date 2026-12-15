@@ -1,3 +1,7 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- HttpClient cannot open a raw CONNECT tunnel socket.
+import * as NodeHttp from "node:http";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- HttpClient cannot open a raw CONNECT tunnel socket.
+import * as NodeHttps from "node:https";
 import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 import type { ProxySettings } from "@t3tools/contracts";
@@ -11,10 +15,32 @@ export const loadUndici = () => requireUndici("undici") as typeof Undici;
 
 let customProxy: Undici.EnvHttpProxyAgent.Options | undefined;
 let preProxyUsedEnvProxy = false;
+let installedDispatcher: Undici.Dispatcher | undefined;
 
 // Node's agent comes from its internal undici copy, so `instanceof` against the npm class is false.
-const usesEnvProxy = (undici: typeof Undici) =>
-  undici.getGlobalDispatcher().constructor.name === "EnvHttpProxyAgent";
+const usesEnvProxy = (undici: typeof Undici) => {
+  const current = undici.getGlobalDispatcher();
+  return (
+    current.constructor.name === "EnvHttpProxyAgent" ||
+    (current === installedDispatcher && customProxy !== undefined)
+  );
+};
+
+function noProxySubnets(noProxy: string | undefined) {
+  if (!noProxy?.includes("/")) return undefined;
+  let subnets: NodeNet.BlockList | undefined;
+  for (const entry of noProxy.split(/[,\s]+/u)) {
+    const match = /^(.+)\/(\d{1,3})$/u.exec(entry);
+    if (!match) continue;
+    const address = match[1]!.replace(/^\[(.*)\]$/u, "$1");
+    const family = NodeNet.isIP(address);
+    const prefix = Number(match[2]);
+    if (!family || prefix > (family === 4 ? 32 : 128)) continue;
+    subnets ??= new NodeNet.BlockList();
+    subnets.addSubnet(address, prefix, family === 4 ? "ipv4" : "ipv6");
+  }
+  return subnets;
+}
 
 /** Node 26 bundles h2-capable undici 8; Node 22/24 and Electron stay on HTTP/1.1 with 6/7. */
 export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
@@ -61,15 +87,40 @@ export function makeHttp1Dispatcher(
     ? (customProxy ?? {})
     : null,
 ): Undici.Dispatcher {
-  return proxy === null
-    ? new undici.Agent({ ...options, allowH2: false })
-    : new undici.EnvHttpProxyAgent({
-        ...proxy,
-        ...options,
-        allowH2: false,
-        // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
-        clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
-      });
+  const http1 = { ...options, allowH2: false };
+  if (proxy === null) return new undici.Agent(http1);
+  const proxied = new undici.EnvHttpProxyAgent({
+    ...proxy,
+    ...http1,
+    // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.
+    clientFactory: (origin) => new undici.Pool(origin, { allowH2: false }),
+  });
+  const subnets = noProxySubnets(proxy.noProxy);
+  if (!subnets) return proxied;
+  // Undici only matches hostnames. Keep DNS at the proxy and test literal IPs locally.
+  const direct = new undici.Agent(http1);
+  return new (class extends undici.Dispatcher {
+    override dispatch(
+      input: Undici.Dispatcher.DispatchOptions,
+      handler: Undici.Dispatcher.DispatchHandler,
+    ) {
+      const host = new URL(String(input.origin)).hostname.replace(/^\[|\]$/gu, "");
+      const family = NodeNet.isIP(host);
+      const bypass = family && subnets.check(host, family === 4 ? "ipv4" : "ipv6");
+      return (bypass ? direct : proxied).dispatch(input, handler);
+    }
+
+    override async close(callback?: () => void) {
+      await Promise.all([direct.close(), proxied.close()]);
+      callback?.();
+    }
+
+    override async destroy(error?: Error | null | (() => void), callback?: () => void) {
+      const cause = typeof error === "function" ? null : (error ?? null);
+      await Promise.all([direct.destroy(cause), proxied.destroy(cause)]);
+      (typeof error === "function" ? error : callback)?.();
+    }
+  })();
 }
 
 /** Preserves the EnvHttpProxyAgent installed by --use-env-proxy / NODE_USE_ENV_PROXY. */
@@ -96,15 +147,127 @@ export function configureOutboundProxyDispatcher(proxy: ProxySettings | null | u
         noProxy: effectiveServerNoProxy(resolved.noProxy),
       }
     : undefined;
-  undici.setGlobalDispatcher(
-    makeHttp1Dispatcher(undici, {}, nextProxy ?? (preProxyUsedEnvProxy ? {} : null)),
+  const previous = installedDispatcher;
+  installedDispatcher = makeHttp1Dispatcher(
+    undici,
+    {},
+    nextProxy ?? (preProxyUsedEnvProxy ? {} : null),
   );
+  undici.setGlobalDispatcher(installedDispatcher);
+  void previous?.close().catch(() => {});
   customProxy = nextProxy;
 }
 
 /** Avoids uncaught idle-timeout errors on h2 streams (https://github.com/nodejs/undici/issues/5936). */
 export function keepOutboundFetchOnHttp1(): void {
   if (builtinFetchUsesHttp2(process.versions.undici)) installHttp1FetchDispatcher();
+}
+
+/** Mirrors undici's EnvHttpProxyAgent matching, so paths that bypass fetch exempt the same hosts. */
+function isNoProxyHost(noProxy: string, hostname: string, port: number): boolean {
+  const host = hostname
+    .replace(/^\[(.+)\]$/u, "$1")
+    .toLowerCase()
+    .replace(/\.$/u, "");
+  for (const entry of noProxy.split(/[,\s]/u)) {
+    if (entry === "") continue;
+    const bracketed = /^\[(.+)\]:(\d+)$/u.exec(entry);
+    const bare = entry.replace(/^\[(.+)\]$/u, "$1");
+    const parsed =
+      bracketed ?? ((bare.match(/:/gu) ?? []).length === 1 ? /^(.+):(\d+)$/u.exec(bare) : null);
+    const entryPort = parsed === null ? 0 : Number.parseInt(parsed[2]!, 10);
+    if (entryPort !== 0 && entryPort !== port) continue;
+    const wildcard = entry.charCodeAt(0) === 42;
+    const name = (parsed === null ? bare : parsed[1]!)
+      .replace(/^\*?\./u, "")
+      .replace(/^(.+)\.$/u, "$1")
+      .toLowerCase();
+    if (name === "*") return true;
+    if (!wildcard && host === name) return true;
+    if (host.slice(-(name.length + 1)) === `.${name}`) return true;
+  }
+  const subnets = noProxySubnets(noProxy);
+  const family = NodeNet.isIP(host);
+  return (
+    family !== 0 && subnets !== undefined && subnets.check(host, family === 4 ? "ipv4" : "ipv6")
+  );
+}
+
+/**
+ * The proxy a connection to `host:port` that bypasses fetch must use, or undefined to connect
+ * directly. Raw TCP carries no scheme, so an HTTPS proxy wins: it tunnels both.
+ */
+export function proxyForHost(
+  proxy: ProxySettings | undefined,
+  hostname: string,
+  port: number,
+): string | undefined {
+  if (!hasActiveGlobalProxy(proxy)) return undefined;
+  if (isNoProxyHost(effectiveServerNoProxy(proxy.noProxy), hostname, port)) return undefined;
+  const secure = proxy.httpsProxy.trim();
+  return secure.length > 0 ? secure : proxy.httpProxy.trim();
+}
+
+/** Opens a raw TCP tunnel to `host:port` through an HTTP proxy with CONNECT. */
+export function openProxyTunnel(input: {
+  readonly proxyUrl: string;
+  readonly host: string;
+  readonly port: number;
+  readonly timeoutMillis?: number;
+  readonly signal?: AbortSignal;
+}): Promise<NodeNet.Socket> {
+  const proxy = new URL(input.proxyUrl);
+  const secure = proxy.protocol === "https:";
+  const authority = `${NodeNet.isIP(input.host) === 6 ? `[${input.host}]` : input.host}:${input.port}`;
+  const credentials =
+    proxy.username === "" && proxy.password === ""
+      ? undefined
+      : `Basic ${Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString("base64")}`;
+  const options: NodeHttps.RequestOptions = {
+    host: proxy.hostname,
+    port: proxy.port === "" ? (secure ? 443 : 80) : Number(proxy.port),
+    method: "CONNECT",
+    path: authority,
+    // A tunnel socket is handed to the caller; the agent must never pool or reuse it.
+    agent: false,
+    headers: {
+      host: authority,
+      ...(credentials === undefined ? {} : { "proxy-authorization": credentials }),
+    },
+  };
+  return new Promise((resolve, reject) => {
+    const request = secure ? NodeHttps.request(options) : NodeHttp.request(options);
+    const abort = () => request.destroy(new Error(`Proxy CONNECT ${authority} was aborted`));
+    input.signal?.addEventListener("abort", abort, { once: true });
+    if (input.timeoutMillis !== undefined) {
+      request.setTimeout(input.timeoutMillis, () =>
+        request.destroy(new Error(`Proxy CONNECT ${authority} timed out`)),
+      );
+    }
+    const settle = (error: Error) => {
+      input.signal?.removeEventListener("abort", abort);
+      reject(error);
+    };
+    request.once("error", settle);
+    // A proxy that refuses the tunnel answers with a normal response instead of an upgrade.
+    request.once("response", (response) => {
+      request.destroy();
+      settle(new Error(`Proxy answered CONNECT ${authority} with ${response.statusCode}`));
+    });
+    request.once("connect", (response, socket, head) => {
+      input.signal?.removeEventListener("abort", abort);
+      // The request's timeout listener stays on the tunnel socket; an idle tunnel must not fire it.
+      socket.setTimeout(0);
+      if (response.statusCode !== 200) {
+        socket.destroy();
+        reject(new Error(`Proxy answered CONNECT ${authority} with ${response.statusCode}`));
+        return;
+      }
+      if (head.length > 0) socket.unshift(head);
+      resolve(socket);
+    });
+    request.end();
+  });
 }
 
 // @types/node does not declare setTypeOfService yet.
