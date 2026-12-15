@@ -19,6 +19,7 @@ import { HardwareKeyboardCommandProvider } from "./features/keyboard/HardwareKey
 import { ForgeListScreen } from "./features/forge/forgeList.tsx";
 import { SettingsTab } from "./features/settings/SettingsTab.tsx";
 import { installIncomingShareRuntime } from "./features/sharing/incomingShareRuntime.ts";
+import { installAgentThreadRowLayout } from "./features/home/agentThreadRowLayout.ts";
 import { installAppShortcuts } from "./features/shortcuts/appShortcutsRuntime.ts";
 import { GlobalVoiceInputControl } from "./features/voice/GlobalVoiceInputControl.tsx";
 import { UsageAccountScreen } from "./features/usage/UsageAccountScreen.tsx";
@@ -157,7 +158,9 @@ export function App() {
     const stopShortcuts = installAppShortcuts();
     const stopShares = installIncomingShareRuntime();
     const stopSplitSync = subscribeTabSplitLayout(syncComposeTabVisibility);
+    const stopAgentRowLayout = installAgentThreadRowLayout();
     return () => {
+      stopAgentRowLayout();
       stopShortcuts();
       stopShares();
       stopSplitSync();

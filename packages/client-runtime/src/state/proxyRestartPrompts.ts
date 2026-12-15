@@ -1,6 +1,6 @@
 import { WS_METHODS } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -28,7 +28,7 @@ export function createProxyRestartPromptEnvironmentAtoms<R, E>(
 /** The question to ask, from the fields the server sends; the server authors no display text. */
 export function proxyRestartPromptText(
   input: { readonly environmentLabel: string; readonly threadCount: number },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   return {
     title: resolve(msg("Restart this agent session?")),

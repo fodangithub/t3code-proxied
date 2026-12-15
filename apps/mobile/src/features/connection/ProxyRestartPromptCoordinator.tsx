@@ -5,11 +5,11 @@ import {
   type ProxyRestartPrompt,
   type ProxyRestartPromptsSnapshot,
 } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { msg, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironments } from "../../state/environments";
 import { proxyRestartPrompts } from "../../state/proxyRestartPrompts";
 import { useEnvironmentQuery } from "../../state/query";
@@ -22,6 +22,7 @@ interface QueuedProxyRestartPrompt {
   readonly pairingLinkId: string;
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
+  readonly resolve: MessageResolver;
   readonly prompt: ProxyRestartPrompt;
   readonly respond: (restart: boolean) => Promise<"answered" | "gone" | "failed">;
 }
@@ -30,6 +31,7 @@ const watchedEnvironments = new Set<EnvironmentId>();
 
 // One queue for every host: a second Android alert would replace an unanswered first one.
 const restartPrompts = createApprovalPromptQueue<QueuedProxyRestartPrompt>((prompt, answer) => {
+  const m = prompt.resolve;
   const { title, message } = proxyRestartPromptText(
     {
       environmentLabel: prompt.environmentLabel,
@@ -97,6 +99,7 @@ function EnvironmentPromptWatcher(props: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
 }) {
+  const resolve = useMessages();
   const prompts = useEnvironmentQuery(
     proxyRestartPrompts.prompts({ environmentId: props.environmentId, input: {} }),
   );
@@ -109,6 +112,7 @@ function EnvironmentPromptWatcher(props: {
     );
     restartPrompts.offer(
       snapshot.prompts.map((prompt) => ({
+        resolve,
         pairingLinkId: prompt.promptId,
         environmentId: props.environmentId,
         environmentLabel: props.environmentLabel,

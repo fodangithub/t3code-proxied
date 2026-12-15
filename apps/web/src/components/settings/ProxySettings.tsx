@@ -6,9 +6,9 @@ import {
   type ProxyCheckResult,
 } from "@t3tools/contracts";
 import { useState } from "react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { mSource, msg, T, useGT, useMessages } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -61,7 +61,7 @@ function sameStringArray(left: ReadonlyArray<string>, right: ReadonlyArray<strin
 
 function checkStatusPresentation(
   state: ProxyCheckState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly label: string; readonly dot: string } | null {
   if (state.kind === "idle") return null;
   if (state.kind === "checking") {
