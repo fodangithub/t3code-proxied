@@ -1,10 +1,7 @@
 import { proxyRestartPromptText } from "@t3tools/client-runtime/state/proxy-restart-prompts";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProxyRestartPrompt,
-  type ProxyRestartPromptsSnapshot,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProxyRestartPrompt, ProxyRestartPromptsSnapshot } from "@t3tools/contracts/server";
 import { msg, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent } from "react";
 

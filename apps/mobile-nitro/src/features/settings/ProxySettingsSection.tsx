@@ -4,13 +4,10 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthProvidersManageScope,
-  DEFAULT_PROXY_NO_PROXY,
-  isManagedSettingPath,
-  type ProxyCheckResult,
-  type ProxySettings,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { ProxyCheckResult } from "@t3tools/contracts/server";
+import { DEFAULT_PROXY_NO_PROXY, type ProxySettings } from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { Text, TextInput, View } from "nitro-ui-renderer";

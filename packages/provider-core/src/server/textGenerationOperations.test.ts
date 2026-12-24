@@ -1,5 +1,7 @@
-import { describe, expect, it } from "@effect/vitest";
-import { DEFAULT_TRANSLATION_PROMPT, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_TRANSLATION_PROMPT } from "@t3tools/contracts/settings";
+import { expect, it } from "@effect/vitest";
+import { describe } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 
 import { decodeJsonReply, fromRunner } from "./textGenerationOperations.ts";

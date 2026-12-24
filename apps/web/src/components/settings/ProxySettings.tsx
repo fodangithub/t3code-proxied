@@ -1,10 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthProvidersManageScope,
-  DEFAULT_PROXY_NO_PROXY,
-  isManagedSettingPath,
-  type ProxyCheckResult,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { ProxyCheckResult } from "@t3tools/contracts/server";
+import { DEFAULT_PROXY_NO_PROXY } from "@t3tools/contracts/settings";
 import { useState } from "react";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 

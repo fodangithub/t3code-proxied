@@ -1,4 +1,4 @@
-import { DEFAULT_PROXY_NO_PROXY, type ProxySettings } from "@t3tools/contracts";
+import { DEFAULT_PROXY_NO_PROXY, type ProxySettings } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import type * as Ref from "effect/Ref";
 

@@ -1,14 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  MessageId,
-  TRANSLATION_CONTEXT_PLACEHOLDER,
   type AssistantCitation,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
+import { TRANSLATION_CONTEXT_PLACEHOLDER } from "@t3tools/contracts/settings";
 import { LanguagesIcon, MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
-import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  use,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import {
@@ -21,6 +29,7 @@ import {
   observeSelectionActions,
   resolveSelectionToolbarMaxWidth,
   resolveSelectionToolbarPosition,
+  type SelectionPoint,
 } from "~/lib/selectionActions";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "~/state/server";
@@ -56,7 +65,7 @@ export function AssistantSelectionToolbar({
     getSentenceContext: () => string | undefined;
     placement: Pick<
       Parameters<typeof resolveSelectionToolbarPosition>[0],
-      "bounds" | "selection" | "anchorLeft"
+      "bounds" | "selection" | "anchorLeft" | "release"
     >;
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
@@ -77,8 +86,22 @@ export function AssistantSelectionToolbar({
     actionsRef.current?.cancel();
     setSelection(null);
   };
-  const cite = () => {
-    if (!selection || !onCite?.(selection.citation, selection.sourceAnchor)) return;
+  const cite = (event?: MouseEvent<HTMLButtonElement>) => {
+    if (!selection || selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) return;
+    let { sourceAnchor } = selection;
+    // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
+    if (
+      event &&
+      event.detail > 0 &&
+      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
+    ) {
+      const source = sourceAnchor.source.getBoundingClientRect();
+      sourceAnchor = {
+        ...sourceAnchor,
+        clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
+      };
+    }
+    if (!onCite?.(selection.citation, sourceAnchor)) return;
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
@@ -134,7 +157,8 @@ export function AssistantSelectionToolbar({
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
     const position = resolveSelectionToolbarPosition({
       ...selection.placement,
-      size: toolbar.getBoundingClientRect(),
+      release: onCite ? (selection.placement.release ?? null) : null,
+      size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
       viewport,
     });
     toolbar.style.left = `${position.x}px`;
@@ -150,7 +174,7 @@ export function AssistantSelectionToolbar({
   useEffect(() => {
     if (!viewport) return;
     const clear = () => setSelection(null);
-    const update = () => {
+    const update = (release: SelectionPoint | null) => {
       const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
       const messageId = captured?.source.dataset.assistantCitationSource;
@@ -226,6 +250,7 @@ export function AssistantSelectionToolbar({
           bounds: viewportRect,
           selection: rect,
           anchorLeft,
+          release,
         },
       });
     };
@@ -256,8 +281,6 @@ export function AssistantSelectionToolbar({
     if (tooLong || !translate) return;
     const context = usesContext ? selection.getSentenceContext() : undefined;
     void translate({ text: selection.citation.text, ...(context ? { context } : {}) });
-    view.getSelection()?.removeAllRanges();
-    dismiss();
   };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;

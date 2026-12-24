@@ -5,7 +5,8 @@ import {
   explicitProxyEnvironment,
   stripOppositeCaseProxyVarsForOverrides,
 } from "@t3tools/shared/proxy";
-import { CodexSettings, ProviderDriverKind, type ProxySettings } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { CodexSettings, type ProxySettings } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -22,8 +23,9 @@ import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type * as CodexUsageHistory from "../../usage/CodexUsageHistory.ts";
 import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneration.ts";
@@ -32,11 +34,14 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ServerConfig from "../../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import { makeLazyProviderAdapter } from "@t3tools/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import {
   codexViewedIdlePolicy,
-  createCodexAdapter,
+  CodexProviderCapabilities,
+  enabledSkillNames,
   type CodexAdapterDriverEnv,
-} from "../../orchestration-v2/Adapters/CodexAdapter.ts";
+} from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
@@ -46,6 +51,7 @@ import {
   makeCodexSkillsProbe,
   probeCodexUsageLimits,
   restartCodexAppServerDaemon,
+  shouldRefreshCodexProviderOnInterval,
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
 import { codexAppServerAttachesToDaemon, resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
@@ -80,6 +86,7 @@ import {
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
+  withCodexSqliteHome,
 } from "./CodexHomeLayout.ts";
 import { makeManagedCodexProvider } from "./CodexManagedProvider.ts";
 import { makeCodexCliAuth } from "../CodexCliAuth.ts";
@@ -234,16 +241,17 @@ export const CodexDriver: ProviderDriver<
     const installation = yield* CodexInstallation.CodexInstallation;
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
     const currentCatalog = modelCatalog.current(DRIVER_KIND);
-    const processEnv = yield* withVendorCliInstallPath(
+    const instanceEnv = yield* withVendorCliInstallPath(
       yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
     );
-    const environmentHome = processEnv.CODEX_HOME;
+    const environmentHome = instanceEnv.CODEX_HOME;
     const homeConfig =
       !config.homePath.trim() && environmentHome?.trim()
         ? { ...config, homePath: environmentHome }
         : config;
     const homeLayout = yield* resolveCodexHomeLayout(homeConfig);
-    let loginChanged = Deferred.makeUnsafe<void>();
+    const processEnv = withCodexSqliteHome(homeLayout, instanceEnv);
+    let login = { changed: Deferred.makeUnsafe<void>(), account: "" };
     const continuationIdentity = codexContinuationIdentity(homeLayout);
     const stampInstance = withInstanceIdentity({
       instanceId,
@@ -297,34 +305,38 @@ export const CodexDriver: ProviderDriver<
         Effect.map((capabilities) => withCodexNativeLatestVersion(capabilities, httpClient)),
       );
 
-    const orchestrationAdapter = yield* createCodexAdapter(
-      {
-        instanceId,
-        displayName,
-        accentColor,
-        environment,
-        enabled,
-        config: homeConfig,
-        viewedIdlePolicy: () => codexViewedIdlePolicy(Deferred.await(loginChanged)),
-      },
-      {
-        onUsageLimits: (update) => snapshot.applyUsageLimits(update),
-        models: Effect.suspend(() => snapshot.getSnapshot).pipe(
-          Effect.map((value) => value.models),
-        ),
-        compatibility: installation.compatibility,
-      },
-    ).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
+    const skillNamesByCwd = new Map<string, ReadonlySet<string>>();
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
+      instanceId,
+      driver: DRIVER_KIND,
+      checksVersionAtHandshake: true,
+      requiresInstallationWhileRunning: true,
+      viewedIdlePolicy: () => codexViewedIdlePolicy(Deferred.await(login.changed)),
+      getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+      planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
+      hasNeedsOwnTurn: true,
+      loadModule: () => import("../../orchestration-v2/Adapters/CodexAdapter.ts"),
+      create: ({ createCodexAdapter }) =>
+        createCodexAdapter(
+          {
             instanceId,
-            detail: "Failed to build Codex orchestration adapter.",
-            cause,
-          }),
-      ),
-    );
+            displayName,
+            accentColor,
+            environment,
+            enabled,
+            config: homeConfig,
+          },
+          {
+            onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+            usageLogin: () => login,
+            models: Effect.suspend(() => snapshot.getSnapshot).pipe(
+              Effect.map((value) => value.models),
+            ),
+            compatibility: installation.compatibility,
+            skillNamesByCwd,
+          },
+        ),
+    });
 
     // Kick the TTL-gated manifest refresh in the background and classify with the in-memory
     // manifest, so a slow or hung fetch never delays the provider check.
@@ -357,13 +369,23 @@ export const CodexDriver: ProviderDriver<
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
+      refreshOnInterval: shouldRefreshCodexProviderOnInterval,
       initialSnapshot: (settings) =>
         Effect.zipWith(
           makePendingCodexProvider(settings.provider),
           currentCatalog,
           (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
         ),
-      checkProvider,
+      checkProvider: Effect.gen(function* () {
+        const checked = login;
+        const provider = yield* checkProvider;
+        const { email, workspaceId } = provider.auth;
+        // An auth.json rewrite can renew the same login. Only trust a probe from this generation.
+        if (checked === login && email && workspaceId) {
+          login.account = `${email}\0${workspaceId}`;
+        }
+        return provider;
+      }),
       checkUsageLimits,
       awaitEnrichmentOnRefresh: true,
       enrichSnapshot: ({ settings, snapshot, publishSnapshot }) =>
@@ -431,7 +453,12 @@ export const CodexDriver: ProviderDriver<
               launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
               cwd,
               environment: processEnv,
-            }).pipe(Effect.timeout(resolveProviderProbeTimeoutMs("codex", 20_000, processEnv))),
+            }).pipe(
+              Effect.timeout(resolveProviderProbeTimeoutMs("codex", 20_000, processEnv)),
+              Effect.tap((skills) =>
+                Effect.sync(() => skillNamesByCwd.set(cwd, enabledSkillNames(skills))),
+              ),
+            ),
           ]).pipe(
             Effect.map(([machineSnapshot, skills]) => ({ ...machineSnapshot, skills })),
             Effect.mapError(
@@ -536,8 +563,8 @@ export const CodexDriver: ProviderDriver<
         // A running app-server can keep using the previous login after auth.json changes.
         Stream.tap(() =>
           Effect.sync(() => {
-            const previous = loginChanged;
-            loginChanged = Deferred.makeUnsafe<void>();
+            const previous = login.changed;
+            login = { changed: Deferred.makeUnsafe<void>(), account: "" };
             Deferred.doneUnsafe(previous, Exit.void);
           }),
         ),
@@ -595,6 +622,9 @@ export const CodexDriver: ProviderDriver<
         : {}),
       consumeResetCredit,
       auth,
+      invalidateCaches: codexHelper.invalidateAll,
+      // On Windows the idle helper locks the executable the updater must replace.
+      beforeUpdate: codexHelper.invalidateAll,
       orchestrationAdapter,
       textGeneration,
       investigatesCheckout: true,

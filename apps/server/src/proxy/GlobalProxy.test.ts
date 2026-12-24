@@ -2,13 +2,13 @@
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import { it } from "@effect/vitest";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import {
-  AuthProvidersManageScope,
   DEFAULT_PROXY_SETTINGS,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForServerSettingsPatch,
   type ProxySettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { agentScopeCommand } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { attachExplicitProxyOverrides } from "@t3tools/shared/proxy";
@@ -17,7 +17,8 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Undici from "undici";
 import { afterAll, afterEach, beforeAll, describe, expect } from "vite-plus/test";
 

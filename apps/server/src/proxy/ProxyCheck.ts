@@ -1,4 +1,4 @@
-import type { ProxyCheckInput, ProxyCheckResult } from "@t3tools/contracts";
+import type { ProxyCheckInput, ProxyCheckResult } from "@t3tools/contracts/server";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

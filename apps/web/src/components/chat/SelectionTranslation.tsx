@@ -1,9 +1,6 @@
 import { nativeLanguageName } from "@t3tools/client-runtime/locales";
-import {
-  TRANSLATION_LANGUAGES,
-  type ScopedThreadRef,
-  type TranslateTextInput,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { TRANSLATION_LANGUAGES, type TranslateTextInput } from "@t3tools/contracts/server";
 import { useGT } from "gt-react";
 import { LanguagesIcon, XIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef } from "react";

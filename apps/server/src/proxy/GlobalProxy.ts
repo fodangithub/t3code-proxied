@@ -1,8 +1,5 @@
-import {
-  DEFAULT_PROXY_SETTINGS,
-  type ProviderInstanceId,
-  type ProxySettings,
-} from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   applyGlobalProxyEnv,

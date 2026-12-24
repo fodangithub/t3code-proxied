@@ -1,4 +1,5 @@
-import { TextGeneratorError, type TranslateTextInput } from "@t3tools/contracts";
+import type { TranslateTextInput } from "@t3tools/contracts/server";
+import { TextGeneratorError } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

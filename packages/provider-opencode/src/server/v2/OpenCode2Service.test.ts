@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_PROXY_SETTINGS } from "@t3tools/contracts";
+import { DEFAULT_PROXY_SETTINGS } from "@t3tools/contracts/settings";
 import { attachExplicitProxyOverrides } from "@t3tools/shared/proxy";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";

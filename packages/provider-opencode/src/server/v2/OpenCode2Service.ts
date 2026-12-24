@@ -1,5 +1,5 @@
 import { Service } from "@opencode/client/effect/service";
-import type { ProxySettings } from "@t3tools/contracts";
+import type { ProxySettings } from "@t3tools/contracts/settings";
 import {
   applyGlobalProxyEnv,
   explicitProxyEnvironment,

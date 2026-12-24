@@ -1,4 +1,4 @@
-import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts";
+import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

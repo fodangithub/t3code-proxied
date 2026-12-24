@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef, TranslateTextInput } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { TranslateTextInput } from "@t3tools/contracts/server";
 import { create } from "zustand";
 
 import { serverEnvironment } from "./state/server";

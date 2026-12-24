@@ -1,4 +1,4 @@
-import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts";
+import { DEFAULT_PROXY_SETTINGS, type ProxySettings } from "@t3tools/contracts/settings";
 import { buildChromiumProxyConfig } from "@t3tools/shared/proxy";
 import { parsePersistedServerProxySettings } from "@t3tools/shared/serverSettings";
 import * as Electron from "electron";
