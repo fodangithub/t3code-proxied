@@ -8230,11 +8230,7 @@
   "83d7ade53bd267e2": "O filtro de comandos suporta até 200 padrões, cada um com no máximo 256 caracteres.",
   "9bd836962df8fce4": "Salvo.",
   "bdcf4d5b64fa64e1": "Não foi possível salvar as configurações de proxy.",
-  "c400dbfe8503a151": [
-    "Esta conexão pode visualizar as configurações de proxy de ",
-    ["environment"],
-    ", mas não tem permissão para alterá-las ou testá-las."
-  ],
+  "c400dbfe8503a151": ["Esta conexão pode visualizar as configurações de proxy de ", ["environment"], ", mas não tem permissão para alterá-las ou testá-las."],
   "efea54d7d079b7fe": "Ativar proxy global",
   "b6a625b0474c2c9f": "Aplicar variáveis de proxy às CLIs de provedores e solicitações HTTP do servidor.",
   "3332936ef1658868": "Hosts separados por vírgula a ignorar. Endereços de loopback são sempre ignorados para as próprias solicitações HTTP do T3.",
@@ -8247,25 +8243,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "Configuração de todo o ambiente. Selecione Todos os projetos e um ambiente para configurar o proxy.",
   "fa6ec39168ca9f66": "As configurações de proxy aplicam-se por ambiente. Selecione um ambiente para configurá-lo.",
-  "7c83d441cbaf8b66": [
-    "Esta conexão pode visualizar as configurações de proxy de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", mas não tem permissão para alterá-las ou testá-las."
-  ],
+  "7c83d441cbaf8b66": ["Esta conexão pode visualizar as configurações de proxy de ", { "i": 1, "v": "v" }, ", mas não tem permissão para alterá-las ou testá-las."],
   "def7ec190dc9729c": "Hosts separados por vírgula a ignorar. Endereços de loopback são sempre ignorados para as próprias solicitações HTTP do T3.",
   "3475fc08c02187bd": "Filtro de comandos",
   "3064aa0740374582": "Um padrão glob por linha. Comandos correspondentes ignoram a injeção de proxy global."

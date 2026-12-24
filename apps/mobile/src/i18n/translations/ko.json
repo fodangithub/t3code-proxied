@@ -7546,11 +7546,7 @@
   "83d7ade53bd267e2": "명령 필터는 최대 200개 패턴, 각 256자 이하를 지원합니다.",
   "9bd836962df8fce4": "저장되었습니다.",
   "bdcf4d5b64fa64e1": "프록시 설정을 저장할 수 없습니다.",
-  "c400dbfe8503a151": [
-    "이 연결은 ",
-    ["environment"],
-    "의 프록시 설정을 볼 수 있지만 변경하거나 테스트할 권한이 없습니다."
-  ],
+  "c400dbfe8503a151": ["이 연결은 ", ["environment"], "의 프록시 설정을 볼 수 있지만 변경하거나 테스트할 권한이 없습니다."],
   "efea54d7d079b7fe": "전역 프록시 사용",
   "b6a625b0474c2c9f": "공급자 CLI 및 서버 HTTP 요청에 프록시 변수를 적용합니다.",
   "3332936ef1658868": "우회할 호스트(쉼표로 구분). 루프백 주소는 T3 자체 HTTP 요청에서 항상 우회됩니다.",
@@ -7563,25 +7559,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "환경 전체 설정입니다. 프록시 설정을 구성하려면 모든 프로젝트와 하나의 환경을 선택하세요.",
   "fa6ec39168ca9f66": "프록시 설정은 환경별로 적용됩니다. 구성할 환경을 하나 선택하세요.",
-  "7c83d441cbaf8b66": [
-    "이 연결은 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "의 프록시 설정을 볼 수 있지만 변경하거나 테스트할 권한이 없습니다."
-  ],
+  "7c83d441cbaf8b66": ["이 연결은 ", { "i": 1, "v": "v" }, "의 프록시 설정을 볼 수 있지만 변경하거나 테스트할 권한이 없습니다."],
   "def7ec190dc9729c": "우회할 호스트(쉼표로 구분). 루프백 주소는 T3 자체 HTTP 요청에서 항상 우회됩니다.",
   "3475fc08c02187bd": "명령 필터",
   "3064aa0740374582": "한 줄에 하나의 glob 패턴. 일치하는 명령은 전역 프록시 주입을 건너뜁니다."

@@ -12993,14 +12993,7 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "ef60115532393082": "Could not answer the restart question",
   "d5a57aa645485471": "Keep running",
@@ -13010,14 +13003,7 @@
   "56532a88089fb094": "Copiar traducción",
   "92e794a8d8608c23": "Traduciendo…",
   "f175eef4dd2e7d56": "No se pudo traducir. Revisa el modelo de traducción en Ajustes → Hilos.",
-  "d9dc963a8cb7b62f": [
-    "Los valores predeterminados del proxy global (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ") se aplican automáticamente a este proveedor. Añade una variable abajo para sobrescribirlo o establece un valor vacío para desactivarlo en este proveedor."
-  ],
+  "d9dc963a8cb7b62f": ["Los valores predeterminados del proxy global (", { "i": 1, "v": "v" }, ") se aplican automáticamente a este proveedor. Añade una variable abajo para sobrescribirlo o establece un valor vacío para desactivarlo en este proveedor."],
   "36b1e26de9daeadf": "Se requiere autenticación del proxy",
   "7d4ea0320fdd5223": "Introduce una URL de proxy http:// o https:// válida",
   "5bdb146aacebe086": "Proxy",
@@ -13027,63 +13013,14 @@
   "6d030a632434d2bb": "Enruta actualizaciones de T3, sondeos de proveedores, terminales, CLI de VCS y sesiones de proveedores a través de los valores predeterminados de proxy HTTP/HTTPS. Las variables de entorno por proveedor sobrescriben estos valores.",
   "efea54d7d079b7fe": "Activar proxy global",
   "fc41d0e75553fe4e": "Guardado. Se aplica de inmediato a las solicitudes de red de T3 y a los nuevos procesos.",
-  "136e0cea1a750af0": [
-    "Esta conexión no tiene permiso para administrar los ajustes de proxy en ",
-    ["environment"],
-    "."
-  ],
+  "136e0cea1a750af0": ["Esta conexión no tiene permiso para administrar los ajustes de proxy en ", ["environment"], "."],
   "f7481978cfcd2031": "Esta conexión no tiene permiso para administrar los ajustes de proxy en el entorno seleccionado.",
-  "4b3928b86c8100f5": [
-    "Hosts separados por comas que omiten el proxy. Las direcciones loopback (",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "localhost"
-    },
-    ",",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "127.0.0.1"
-    },
-    ", ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "::1"
-    },
-    ") siempre se omiten en las solicitudes HTTP propias de T3."
-  ],
+  "4b3928b86c8100f5": ["Hosts separados por comas que omiten el proxy. Las direcciones loopback (", { "t": "code", "i": 1, "c": "localhost" }, ",", " ", { "t": "code", "i": 2, "c": "127.0.0.1" }, ", ", { "t": "code", "i": 3, "c": "::1" }, ") siempre se omiten en las solicitudes HTTP propias de T3."],
   "0cc7d77885082a31": "Filtro de comandos (omitir inyección de proxy)",
-  "9d6b22a04ff27cae": [
-    "Un patrón glob por línea. Los comandos iniciados por T3 que coincidan con algún patrón (como",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "git commit *"
-    },
-    " o",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "gh"
-    },
-    ") omiten la inyección del proxy global y conservan su entorno de host."
-  ],
+  "9d6b22a04ff27cae": ["Un patrón glob por línea. Los comandos iniciados por T3 que coincidan con algún patrón (como", " ", { "t": "code", "i": 1, "c": "git commit *" }, " o", " ", { "t": "code", "i": 2, "c": "gh" }, ") omiten la inyección del proxy global y conservan su entorno de host."],
   "7f1446099c61702c": "Modelo de traducción",
   "8af20025b8366c64": "Instrucciones de traducción",
-  "42fd49e12daa0d06": [
-    "Usa ",
-    ["selection"],
-    " para el texto seleccionado y ",
-    ["language"],
-    " para el idioma de destino. ",
-    ["sentence"],
-    " contiene la oración completa, salvo que ya la hayas seleccionado entera."
-  ],
+  "42fd49e12daa0d06": ["Usa ", ["selection"], " para el texto seleccionado y ", ["language"], " para el idioma de destino. ", ["sentence"], " contiene la oración completa, salvo que ya la hayas seleccionado entera."],
   "f920fac2e9c0047c": "Este modelo solo se usa para traducir el texto seleccionado.",
   "04a849aaa16dbd99": "Usa el modelo de generación de texto hasta que elijas aquí un proveedor y un modelo.",
   "21b2bd2c19758c28": "Usar el modelo de generación de texto para las traducciones",

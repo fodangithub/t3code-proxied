@@ -12459,14 +12459,7 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "ef60115532393082": "Could not answer the restart question",
   "d5a57aa645485471": "Keep running",
@@ -12476,14 +12469,7 @@
   "56532a88089fb094": "Copy translation",
   "92e794a8d8608c23": "Translating…",
   "f175eef4dd2e7d56": "Translation failed. Check the translation model in Settings → Threads.",
-  "d9dc963a8cb7b62f": [
-    "Global proxy defaults (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ") apply to this provider automatically. Add a variable below to override it, or set an empty value to disable it for this provider."
-  ],
+  "d9dc963a8cb7b62f": ["Global proxy defaults (", { "i": 1, "v": "v" }, ") apply to this provider automatically. Add a variable below to override it, or set an empty value to disable it for this provider."],
   "36b1e26de9daeadf": "Proxy authentication required",
   "7d4ea0320fdd5223": "Enter a valid http:// or https:// proxy URL",
   "5bdb146aacebe086": "Proxy",
@@ -12493,63 +12479,14 @@
   "6d030a632434d2bb": "Route T3 updates, provider probes, terminals, VCS CLIs, and provider sessions through HTTP/HTTPS proxy defaults. Per-provider environment variables override these values.",
   "efea54d7d079b7fe": "Enable global proxy",
   "fc41d0e75553fe4e": "Saved. Applies immediately to T3 network requests and new processes.",
-  "136e0cea1a750af0": [
-    "This connection lacks permission to manage proxy settings on ",
-    ["environment"],
-    "."
-  ],
+  "136e0cea1a750af0": ["This connection lacks permission to manage proxy settings on ", ["environment"], "."],
   "f7481978cfcd2031": "This connection lacks permission to manage proxy settings on the selected environment.",
-  "4b3928b86c8100f5": [
-    "Comma-separated hosts that bypass the proxy. Loopback addresses (",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "localhost"
-    },
-    ",",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "127.0.0.1"
-    },
-    ", ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "::1"
-    },
-    ") are always bypassed for T3's own HTTP requests."
-  ],
+  "4b3928b86c8100f5": ["Comma-separated hosts that bypass the proxy. Loopback addresses (", { "t": "code", "i": 1, "c": "localhost" }, ",", " ", { "t": "code", "i": 2, "c": "127.0.0.1" }, ", ", { "t": "code", "i": 3, "c": "::1" }, ") are always bypassed for T3's own HTTP requests."],
   "0cc7d77885082a31": "Command filter (bypass proxy injection)",
-  "9d6b22a04ff27cae": [
-    "One glob pattern per line. T3-spawned commands matching any pattern (such as",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "git commit *"
-    },
-    " or",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "gh"
-    },
-    ") skip global proxy injection and keep their host environment."
-  ],
+  "9d6b22a04ff27cae": ["One glob pattern per line. T3-spawned commands matching any pattern (such as", " ", { "t": "code", "i": 1, "c": "git commit *" }, " or", " ", { "t": "code", "i": 2, "c": "gh" }, ") skip global proxy injection and keep their host environment."],
   "7f1446099c61702c": "Translation model",
   "8af20025b8366c64": "Translation prompt",
-  "42fd49e12daa0d06": [
-    "Use ",
-    ["selection"],
-    " for the selected text and ",
-    ["language"],
-    " for the target language. ",
-    ["sentence"],
-    " contains the full sentence unless you selected it all."
-  ],
+  "42fd49e12daa0d06": ["Use ", ["selection"], " for the selected text and ", ["language"], " for the target language. ", ["sentence"], " contains the full sentence unless you selected it all."],
   "f920fac2e9c0047c": "This model is used only to translate selected text.",
   "04a849aaa16dbd99": "Follows the text generation model until you choose a provider and model here.",
   "21b2bd2c19758c28": "Use the text generation model for translations",

@@ -12953,14 +12953,7 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "ef60115532393082": "Could not answer the restart question",
   "d5a57aa645485471": "Keep running",
@@ -12970,84 +12963,24 @@
   "56532a88089fb094": "Copiar tradução",
   "92e794a8d8608c23": "Traduzindo…",
   "f175eef4dd2e7d56": "Falha na tradução. Verifique o modelo de tradução em Configurações → Threads.",
-  "d9dc963a8cb7b62f": [
-    "Os padrões de proxy global (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ") se aplicam automaticamente a este provedor. Adicione uma variável abaixo para substituí-lo ou defina um valor vazio para desativá-lo neste provedor."
-  ],
+  "d9dc963a8cb7b62f": ["Os padrões de proxy global (", { "i": 1, "v": "v" }, ") se aplicam automaticamente a este provedor. Adicione uma variável abaixo para substituí-lo ou defina um valor vazio para desativá-lo neste provedor."],
   "36b1e26de9daeadf": "Autenticação de proxy necessária",
   "7d4ea0320fdd5223": "Digite uma URL de proxy http:// ou https:// válida",
   "5bdb146aacebe086": "Proxy",
   "5bf92e7574b1cfa2": "Escolha um ambiente para configurar as definições de proxy global.",
-  "d480a26d63419255": [
-    "Algumas configurações de proxy são gerenciadas por ",
-    ["organization"],
-    "."
-  ],
+  "d480a26d63419255": ["Algumas configurações de proxy são gerenciadas por ", ["organization"], "."],
   "aa794b886ba6a782": "Proxy global",
   "6d030a632434d2bb": "Roteie atualizações do T3, sondagens de provedores, terminais, CLIs de VCS e sessões de provedores através dos padrões de proxy HTTP/HTTPS. Variáveis de ambiente por provedor substituem esses valores.",
   "efea54d7d079b7fe": "Ativar proxy global",
   "fc41d0e75553fe4e": "Salvo. Aplica-se imediatamente às solicitações de rede do T3 e aos novos processos.",
-  "136e0cea1a750af0": [
-    "Esta conexão não tem permissão para gerenciar configurações de proxy em ",
-    ["environment"],
-    "."
-  ],
+  "136e0cea1a750af0": ["Esta conexão não tem permissão para gerenciar configurações de proxy em ", ["environment"], "."],
   "f7481978cfcd2031": "Esta conexão não tem permissão para gerenciar configurações de proxy no ambiente selecionado.",
-  "4b3928b86c8100f5": [
-    "Hosts separados por vírgula que ignoram o proxy. Endereços de loopback (",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "localhost"
-    },
-    ",",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "127.0.0.1"
-    },
-    ", ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "::1"
-    },
-    ") são sempre ignorados para as próprias solicitações HTTP do T3."
-  ],
+  "4b3928b86c8100f5": ["Hosts separados por vírgula que ignoram o proxy. Endereços de loopback (", { "t": "code", "i": 1, "c": "localhost" }, ",", " ", { "t": "code", "i": 2, "c": "127.0.0.1" }, ", ", { "t": "code", "i": 3, "c": "::1" }, ") são sempre ignorados para as próprias solicitações HTTP do T3."],
   "0cc7d77885082a31": "Filtro de comandos (ignorar injeção de proxy)",
-  "9d6b22a04ff27cae": [
-    "Um padrão glob por linha. Comandos iniciados pelo T3 que correspondam a qualquer padrão (como",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "git commit *"
-    },
-    " ou",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "gh"
-    },
-    ") ignoram a injeção de proxy global e mantêm seu ambiente de host."
-  ],
+  "9d6b22a04ff27cae": ["Um padrão glob por linha. Comandos iniciados pelo T3 que correspondam a qualquer padrão (como", " ", { "t": "code", "i": 1, "c": "git commit *" }, " ou", " ", { "t": "code", "i": 2, "c": "gh" }, ") ignoram a injeção de proxy global e mantêm seu ambiente de host."],
   "7f1446099c61702c": "Modelo de tradução",
   "8af20025b8366c64": "Prompt de tradução",
-  "42fd49e12daa0d06": [
-    "Use ",
-    ["selection"],
-    " para o texto selecionado e ",
-    ["language"],
-    " para o idioma de destino. ",
-    ["sentence"],
-    " contém a frase inteira, a menos que você já tenha selecionado tudo."
-  ],
+  "42fd49e12daa0d06": ["Use ", ["selection"], " para o texto selecionado e ", ["language"], " para o idioma de destino. ", ["sentence"], " contém a frase inteira, a menos que você já tenha selecionado tudo."],
   "f920fac2e9c0047c": "Este modelo é usado apenas para traduzir o texto selecionado.",
   "04a849aaa16dbd99": "Usa o modelo de geração de texto até você escolher um provedor e um modelo aqui.",
   "21b2bd2c19758c28": "Usar o modelo de geração de texto nas traduções",

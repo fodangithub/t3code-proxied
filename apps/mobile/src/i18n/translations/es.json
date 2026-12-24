@@ -8266,11 +8266,7 @@
   "83d7ade53bd267e2": "El filtro de comandos admite hasta 200 patrones de 256 caracteres o menos cada uno.",
   "9bd836962df8fce4": "Guardado.",
   "bdcf4d5b64fa64e1": "No se pudieron guardar los ajustes de proxy.",
-  "c400dbfe8503a151": [
-    "Esta conexión puede ver los ajustes de proxy de ",
-    ["environment"],
-    ", pero no tiene permiso para cambiarlos ni probarlos."
-  ],
+  "c400dbfe8503a151": ["Esta conexión puede ver los ajustes de proxy de ", ["environment"], ", pero no tiene permiso para cambiarlos ni probarlos."],
   "efea54d7d079b7fe": "Activar proxy global",
   "b6a625b0474c2c9f": "Aplica variables de proxy a las CLI de proveedores y solicitudes HTTP del servidor.",
   "3332936ef1658868": "Hosts separados por comas que se omitirán. Las direcciones loopback siempre se omiten en las solicitudes HTTP propias de T3.",
@@ -8283,25 +8279,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "Ajuste para todo el entorno. Selecciona Todos los proyectos y un entorno para configurar los ajustes de proxy.",
   "fa6ec39168ca9f66": "Los ajustes de proxy se aplican por entorno. Selecciona un entorno para configurarlo.",
-  "7c83d441cbaf8b66": [
-    "Esta conexión puede ver los ajustes de proxy de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", pero no tiene permiso para cambiarlos ni probarlos."
-  ],
+  "7c83d441cbaf8b66": ["Esta conexión puede ver los ajustes de proxy de ", { "i": 1, "v": "v" }, ", pero no tiene permiso para cambiarlos ni probarlos."],
   "def7ec190dc9729c": "Hosts separados por comas que se omitirán. Las direcciones loopback siempre se omiten en las solicitudes HTTP propias de T3.",
   "3475fc08c02187bd": "Filtro de comandos",
   "3064aa0740374582": "Un patrón glob por línea. Los comandos coincidentes omiten la inyección de proxy global."

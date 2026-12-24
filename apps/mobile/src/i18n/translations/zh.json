@@ -7338,25 +7338,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "环境级设置。请选择“所有项目”和一个环境以配置代理设置。",
   "fa6ec39168ca9f66": "代理设置按环境生效。请选择一个环境以进行配置。",
-  "7c83d441cbaf8b66": [
-    "此连接可查看 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 的代理设置，但没有修改或测试权限。"
-  ],
+  "7c83d441cbaf8b66": ["此连接可查看 ", { "i": 1, "v": "v" }, " 的代理设置，但没有修改或测试权限。"],
   "def7ec190dc9729c": "以逗号分隔的绕过主机列表。回环地址对 T3 自身的 HTTP 请求始终绕过代理。",
   "3475fc08c02187bd": "命令过滤器",
   "3064aa0740374582": "每行一个通配符模式。匹配的命令将跳过全局代理注入。"

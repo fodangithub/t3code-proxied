@@ -8895,11 +8895,7 @@
   "83d7ade53bd267e2": "Filtr poleceń obsługuje maksymalnie 200 wzorców po maksymalnie 256 znaków każdy.",
   "9bd836962df8fce4": "Zapisano.",
   "bdcf4d5b64fa64e1": "Nie udało się zapisać ustawień proxy.",
-  "c400dbfe8503a151": [
-    "To połączenie może przeglądać ustawienia proxy środowiska ",
-    ["environment"],
-    ", ale nie ma uprawnień do ich zmiany ani testowania."
-  ],
+  "c400dbfe8503a151": ["To połączenie może przeglądać ustawienia proxy środowiska ", ["environment"], ", ale nie ma uprawnień do ich zmiany ani testowania."],
   "efea54d7d079b7fe": "Włącz globalne proxy",
   "b6a625b0474c2c9f": "Stosuj zmienne proxy w narzędziach CLI dostawców i żądaniach HTTP serwera.",
   "3332936ef1658868": "Hosty oddzielone przecinkami do pominięcia. Adresy pętli zwrotnej są zawsze pomijane dla własnych żądań HTTP T3.",
@@ -8912,25 +8908,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "Ustawienie dla całego środowiska. Wybierz Wszystkie projekty i jedno środowisko, aby skonfigurować proxy.",
   "fa6ec39168ca9f66": "Ustawienia proxy obowiązują dla każdego środowiska osobno. Wybierz jedno środowisko, aby je skonfigurować.",
-  "7c83d441cbaf8b66": [
-    "To połączenie może przeglądać ustawienia proxy środowiska ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", ale nie ma uprawnień do ich zmiany ani testowania."
-  ],
+  "7c83d441cbaf8b66": ["To połączenie może przeglądać ustawienia proxy środowiska ", { "i": 1, "v": "v" }, ", ale nie ma uprawnień do ich zmiany ani testowania."],
   "def7ec190dc9729c": "Hosty oddzielone przecinkami do pominięcia. Adresy pętli zwrotnej są zawsze pomijane dla własnych żądań HTTP T3.",
   "3475fc08c02187bd": "Filtr poleceń",
   "3064aa0740374582": "Jeden wzorzec glob na wiersz. Pasujące polecenia pomijają globalne wstrzykiwanie proxy."

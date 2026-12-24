@@ -8286,11 +8286,7 @@
   "83d7ade53bd267e2": "Le filtre de commandes prend en charge jusqu’à 200 motifs de 256 caractères maximum chacun.",
   "9bd836962df8fce4": "Enregistré.",
   "bdcf4d5b64fa64e1": "Impossible d’enregistrer les paramètres de proxy.",
-  "c400dbfe8503a151": [
-    "Cette connexion peut afficher les paramètres de proxy de ",
-    ["environment"],
-    ", mais n’a pas l’autorisation de les modifier ou de les tester."
-  ],
+  "c400dbfe8503a151": ["Cette connexion peut afficher les paramètres de proxy de ", ["environment"], ", mais n’a pas l’autorisation de les modifier ou de les tester."],
   "efea54d7d079b7fe": "Activer le proxy global",
   "b6a625b0474c2c9f": "Applique les variables de proxy aux CLI de fournisseurs et aux requêtes HTTP du serveur.",
   "3332936ef1658868": "Hôtes séparés par des virgules à contourner. Les adresses de bouclage sont toujours contournées pour les requêtes HTTP propres à T3.",
@@ -8303,25 +8299,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "Paramètre à l’échelle de l’environnement. Sélectionnez Tous les projets et un environnement pour configurer le proxy.",
   "fa6ec39168ca9f66": "Les paramètres de proxy s’appliquent par environnement. Sélectionnez un environnement pour le configurer.",
-  "7c83d441cbaf8b66": [
-    "Cette connexion peut afficher les paramètres de proxy de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", mais n’a pas l’autorisation de les modifier ou de les tester."
-  ],
+  "7c83d441cbaf8b66": ["Cette connexion peut afficher les paramètres de proxy de ", { "i": 1, "v": "v" }, ", mais n’a pas l’autorisation de les modifier ou de les tester."],
   "def7ec190dc9729c": "Hôtes séparés par des virgules à contourner. Les adresses de bouclage sont toujours contournées pour les requêtes HTTP propres à T3.",
   "3475fc08c02187bd": "Filtre de commandes",
   "3064aa0740374582": "Un motif glob par ligne. Les commandes correspondantes ignorent l’injection du proxy global."

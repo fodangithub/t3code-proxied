@@ -8026,11 +8026,7 @@
   "83d7ade53bd267e2": "Kommandofiltret stöder upp till 200 mönster, vart och ett högst 256 tecken.",
   "9bd836962df8fce4": "Sparad.",
   "bdcf4d5b64fa64e1": "Kunde inte spara proxyinställningarna.",
-  "c400dbfe8503a151": [
-    "Den här anslutningen kan visa proxyinställningarna för ",
-    ["environment"],
-    ", men saknar behörighet att ändra eller testa dem."
-  ],
+  "c400dbfe8503a151": ["Den här anslutningen kan visa proxyinställningarna för ", ["environment"], ", men saknar behörighet att ändra eller testa dem."],
   "efea54d7d079b7fe": "Aktivera global proxy",
   "b6a625b0474c2c9f": "Tillämpa proxyvariabler på leverantörs-CLI:er och serverns HTTP-begäranden.",
   "3332936ef1658868": "Kommaseparerade värdar som kringgås. Loopback-adresser kringgås alltid för T3:s egna HTTP-begäranden.",
@@ -8043,25 +8039,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "Miljöomfattande inställning. Välj Alla projekt och en miljö för att konfigurera proxyinställningar.",
   "fa6ec39168ca9f66": "Proxyinställningar gäller per miljö. Välj en miljö för att konfigurera den.",
-  "7c83d441cbaf8b66": [
-    "Den här anslutningen kan visa proxyinställningarna för ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", men saknar behörighet att ändra eller testa dem."
-  ],
+  "7c83d441cbaf8b66": ["Den här anslutningen kan visa proxyinställningarna för ", { "i": 1, "v": "v" }, ", men saknar behörighet att ändra eller testa dem."],
   "def7ec190dc9729c": "Kommaseparerade värdar som kringgås. Loopback-adresser kringgås alltid för T3:s egna HTTP-begäranden.",
   "3475fc08c02187bd": "Kommandofilter",
   "3064aa0740374582": "Ett glob-mönster per rad. Matchande kommandon hoppar över global proxyinjektion."

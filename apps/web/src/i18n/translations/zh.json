@@ -12020,14 +12020,7 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "ef60115532393082": "Could not answer the restart question",
   "d5a57aa645485471": "Keep running",
@@ -12037,14 +12030,7 @@
   "56532a88089fb094": "复制译文",
   "92e794a8d8608c23": "正在翻译…",
   "f175eef4dd2e7d56": "翻译失败。请在「设置 → 会话」中检查翻译模型。",
-  "d9dc963a8cb7b62f": [
-    "全局代理默认配置（",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "）会自动应用于此提供商。在下方添加环境变量可覆盖默认值，或设置为空值以针对此提供商禁用。"
-  ],
+  "d9dc963a8cb7b62f": ["全局代理默认配置（", { "i": 1, "v": "v" }, "）会自动应用于此提供商。在下方添加环境变量可覆盖默认值，或设置为空值以针对此提供商禁用。"],
   "36b1e26de9daeadf": "需要代理身份验证",
   "7d4ea0320fdd5223": "请输入有效的 http:// 或 https:// 代理 URL",
   "5bdb146aacebe086": "代理",
@@ -12056,57 +12042,12 @@
   "fc41d0e75553fe4e": "已保存。立即对 T3 网络请求及新启动的进程生效。",
   "136e0cea1a750af0": ["此连接没有管理 ", ["environment"], " 代理设置的权限。"],
   "f7481978cfcd2031": "此连接没有管理所选环境代理设置的权限。",
-  "4b3928b86c8100f5": [
-    "以逗号分隔、绕过代理的主机列表。回环地址（",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "localhost"
-    },
-    "、",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "127.0.0.1"
-    },
-    "、",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "::1"
-    },
-    "）对 T3 自身的 HTTP 请求始终绕过代理。"
-  ],
+  "4b3928b86c8100f5": ["以逗号分隔、绕过代理的主机列表。回环地址（", { "t": "code", "i": 1, "c": "localhost" }, "、", " ", { "t": "code", "i": 2, "c": "127.0.0.1" }, "、", { "t": "code", "i": 3, "c": "::1" }, "）对 T3 自身的 HTTP 请求始终绕过代理。"],
   "0cc7d77885082a31": "命令过滤器（跳过代理注入）",
-  "9d6b22a04ff27cae": [
-    "每行一个通配符模式。匹配任意模式的 T3 启动命令（如",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "git commit *"
-    },
-    " 或",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "gh"
-    },
-    "）将跳过全局代理注入并保留宿主环境。"
-  ],
+  "9d6b22a04ff27cae": ["每行一个通配符模式。匹配任意模式的 T3 启动命令（如", " ", { "t": "code", "i": 1, "c": "git commit *" }, " 或", " ", { "t": "code", "i": 2, "c": "gh" }, "）将跳过全局代理注入并保留宿主环境。"],
   "7f1446099c61702c": "翻译模型",
   "8af20025b8366c64": "翻译提示词",
-  "42fd49e12daa0d06": [
-    "用 ",
-    ["selection"],
-    " 表示选中的文本，",
-    ["language"],
-    " 表示目标语言。",
-    ["sentence"],
-    " 表示选区所在的完整句子，选中整句时留空。"
-  ],
+  "42fd49e12daa0d06": ["用 ", ["selection"], " 表示选中的文本，", ["language"], " 表示目标语言。", ["sentence"], " 表示选区所在的完整句子，选中整句时留空。"],
   "f920fac2e9c0047c": "此模型仅用于翻译选中的文本。",
   "04a849aaa16dbd99": "默认跟随文本生成模型。你可以在这里单独选择翻译服务商和模型。",
   "21b2bd2c19758c28": "使用文本生成模型进行翻译",

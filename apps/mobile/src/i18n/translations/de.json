@@ -8426,11 +8426,7 @@
   "83d7ade53bd267e2": "Der Befehlsfilter unterstützt bis zu 200 Muster mit jeweils höchstens 256 Zeichen.",
   "9bd836962df8fce4": "Gespeichert.",
   "bdcf4d5b64fa64e1": "Proxy-Einstellungen konnten nicht gespeichert werden.",
-  "c400dbfe8503a151": [
-    "Diese Verbindung kann die Proxy-Einstellungen von ",
-    ["environment"],
-    " anzeigen, hat aber keine Berechtigung, sie zu ändern oder zu testen."
-  ],
+  "c400dbfe8503a151": ["Diese Verbindung kann die Proxy-Einstellungen von ", ["environment"], " anzeigen, hat aber keine Berechtigung, sie zu ändern oder zu testen."],
   "efea54d7d079b7fe": "Globalen Proxy aktivieren",
   "b6a625b0474c2c9f": "Proxy-Variablen auf Anbieter-CLIs und Server-HTTP-Anfragen anwenden.",
   "3332936ef1658868": "Durch Kommas getrennte Hosts, die umgangen werden. Loopback-Adressen werden für T3s eigene HTTP-Anfragen immer umgangen.",
@@ -8443,25 +8439,11 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "e85ab5c927f959bd": "Umgebungsweite Einstellung. Wählen Sie Alle Projekte und eine Umgebung aus, um Proxy-Einstellungen zu konfigurieren.",
   "fa6ec39168ca9f66": "Proxy-Einstellungen gelten pro Umgebung. Wählen Sie eine Umgebung aus, um sie zu konfigurieren.",
-  "7c83d441cbaf8b66": [
-    "Diese Verbindung kann die Proxy-Einstellungen von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " anzeigen, hat aber keine Berechtigung, sie zu ändern oder zu testen."
-  ],
+  "7c83d441cbaf8b66": ["Diese Verbindung kann die Proxy-Einstellungen von ", { "i": 1, "v": "v" }, " anzeigen, hat aber keine Berechtigung, sie zu ändern oder zu testen."],
   "def7ec190dc9729c": "Durch Kommas getrennte Hosts, die umgangen werden. Loopback-Adressen werden für T3s eigene HTTP-Anfragen immer umgangen.",
   "3475fc08c02187bd": "Befehlsfilter",
   "3064aa0740374582": "Ein Glob-Muster pro Zeile. Passende Befehle überspringen die globale Proxy-Injektion."

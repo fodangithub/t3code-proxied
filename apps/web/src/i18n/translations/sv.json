@@ -12733,14 +12733,7 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "ef60115532393082": "Could not answer the restart question",
   "d5a57aa645485471": "Keep running",
@@ -12750,14 +12743,7 @@
   "56532a88089fb094": "Kopiera översättning",
   "92e794a8d8608c23": "Översätter…",
   "f175eef4dd2e7d56": "Översättningen misslyckades. Kontrollera översättningsmodellen under Inställningar → Trådar.",
-  "d9dc963a8cb7b62f": [
-    "Globala proxy-standardvärden (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ") gäller automatiskt för den här leverantören. Lägg till en variabel nedan för att åsidosätta den eller ange ett tomt värde för att inaktivera den för leverantören."
-  ],
+  "d9dc963a8cb7b62f": ["Globala proxy-standardvärden (", { "i": 1, "v": "v" }, ") gäller automatiskt för den här leverantören. Lägg till en variabel nedan för att åsidosätta den eller ange ett tomt värde för att inaktivera den för leverantören."],
   "36b1e26de9daeadf": "Proxyautentisering krävs",
   "7d4ea0320fdd5223": "Ange en giltig http://- eller https://-proxy-URL",
   "5bdb146aacebe086": "Proxy",
@@ -12767,63 +12753,14 @@
   "6d030a632434d2bb": "Dirigera T3-uppdateringar, leverantörskontroller, terminaler, VCS-CLI:er och leverantörssessioner via HTTP/HTTPS-proxystandardvärden. Leverantörsspecifika miljövariabler åsidosätter dessa värden.",
   "efea54d7d079b7fe": "Aktivera global proxy",
   "fc41d0e75553fe4e": "Sparad. Gäller omedelbart för T3-nätverksbegäranden och nya processer.",
-  "136e0cea1a750af0": [
-    "Den här anslutningen saknar behörighet att hantera proxyinställningar i ",
-    ["environment"],
-    "."
-  ],
+  "136e0cea1a750af0": ["Den här anslutningen saknar behörighet att hantera proxyinställningar i ", ["environment"], "."],
   "f7481978cfcd2031": "Den här anslutningen saknar behörighet att hantera proxyinställningar i den valda miljön.",
-  "4b3928b86c8100f5": [
-    "Kommaseparerade värdar som kringgår proxyn. Loopback-adresser (",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "localhost"
-    },
-    ",",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "127.0.0.1"
-    },
-    ", ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "::1"
-    },
-    ") kringgås alltid för T3:s egna HTTP-begäranden."
-  ],
+  "4b3928b86c8100f5": ["Kommaseparerade värdar som kringgår proxyn. Loopback-adresser (", { "t": "code", "i": 1, "c": "localhost" }, ",", " ", { "t": "code", "i": 2, "c": "127.0.0.1" }, ", ", { "t": "code", "i": 3, "c": "::1" }, ") kringgås alltid för T3:s egna HTTP-begäranden."],
   "0cc7d77885082a31": "Kommandofilter (kringgå proxyinjektion)",
-  "9d6b22a04ff27cae": [
-    "Ett glob-mönster per rad. T3-startade kommandon som matchar ett mönster (som",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "git commit *"
-    },
-    " eller",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "gh"
-    },
-    ") hoppar över global proxyinjektion och behåller sin värdmiljö."
-  ],
+  "9d6b22a04ff27cae": ["Ett glob-mönster per rad. T3-startade kommandon som matchar ett mönster (som", " ", { "t": "code", "i": 1, "c": "git commit *" }, " eller", " ", { "t": "code", "i": 2, "c": "gh" }, ") hoppar över global proxyinjektion och behåller sin värdmiljö."],
   "7f1446099c61702c": "Översättningsmodell",
   "8af20025b8366c64": "Översättningsinstruktion",
-  "42fd49e12daa0d06": [
-    "Använd ",
-    ["selection"],
-    " för den markerade texten och ",
-    ["language"],
-    " för målspråket. ",
-    ["sentence"],
-    " innehåller hela meningen om du bara markerat en del av den."
-  ],
+  "42fd49e12daa0d06": ["Använd ", ["selection"], " för den markerade texten och ", ["language"], " för målspråket. ", ["sentence"], " innehåller hela meningen om du bara markerat en del av den."],
   "f920fac2e9c0047c": "Den här modellen används bara för att översätta markerad text.",
   "04a849aaa16dbd99": "Använder modellen för textgenerering tills du väljer en leverantör och en modell här.",
   "21b2bd2c19758c28": "Använd modellen för textgenerering för översättningar",

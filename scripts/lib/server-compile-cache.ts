@@ -180,7 +180,7 @@ export async function generatePreparedServerCache(resourcesInput: string): Promi
         },
       ];
     });
-  // Windows has ten files left in the 80-file payload budget, including the manifest.
+  // Limit the Windows cache to ten loose files including the manifest.
   // Keep both entry points and the largest startup modules as the bundle splits into more chunks.
   const selected =
     process.platform === "win32"

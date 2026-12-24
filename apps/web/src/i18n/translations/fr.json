@@ -13052,14 +13052,7 @@
     "The proxy settings on ",
     ["environment"],
     " changed, and a running agent session still uses the previous proxy. It cannot pick up the change on its own. Restarting it ends the session, so what it holds in memory is lost. ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread uses it."],
-        "other": [["count"], " threads use it."]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " thread uses it."], "other": [["count"], " threads use it."] }]
   ],
   "ef60115532393082": "Could not answer the restart question",
   "d5a57aa645485471": "Keep running",
@@ -13069,14 +13062,7 @@
   "56532a88089fb094": "Copier la traduction",
   "92e794a8d8608c23": "Traduction en cours…",
   "f175eef4dd2e7d56": "La traduction a échoué. Vérifiez le modèle de traduction dans Paramètres → Conversations.",
-  "d9dc963a8cb7b62f": [
-    "Les valeurs par défaut du proxy global (",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ") s'appliquent automatiquement à ce fournisseur. Ajoutez une variable ci-dessous pour la remplacer, ou définissez une valeur vide pour la désactiver pour ce fournisseur."
-  ],
+  "d9dc963a8cb7b62f": ["Les valeurs par défaut du proxy global (", { "i": 1, "v": "v" }, ") s'appliquent automatiquement à ce fournisseur. Ajoutez une variable ci-dessous pour la remplacer, ou définissez une valeur vide pour la désactiver pour ce fournisseur."],
   "36b1e26de9daeadf": "Authentification du proxy requise",
   "7d4ea0320fdd5223": "Saisissez une URL de proxy http:// ou https:// valide",
   "5bdb146aacebe086": "Proxy",
@@ -13086,63 +13072,14 @@
   "6d030a632434d2bb": "Acheminez les mises à jour T3, les sondes de fournisseurs, les terminaux, les CLI VCS et les sessions de fournisseurs via les proxys HTTP/HTTPS par défaut. Les variables d'environnement par fournisseur remplacent ces valeurs.",
   "efea54d7d079b7fe": "Activer le proxy global",
   "fc41d0e75553fe4e": "Enregistré. S'applique immédiatement aux requêtes réseau de T3 et aux nouveaux processus.",
-  "136e0cea1a750af0": [
-    "Cette connexion ne dispose pas de l'autorisation pour gérer les paramètres de proxy sur ",
-    ["environment"],
-    "."
-  ],
+  "136e0cea1a750af0": ["Cette connexion ne dispose pas de l'autorisation pour gérer les paramètres de proxy sur ", ["environment"], "."],
   "f7481978cfcd2031": "Cette connexion ne dispose pas de l'autorisation pour gérer les paramètres de proxy sur l'environnement sélectionné.",
-  "4b3928b86c8100f5": [
-    "Hôtes séparés par des virgules qui contournent le proxy. Les adresses de bouclage (",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "localhost"
-    },
-    ",",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "127.0.0.1"
-    },
-    ", ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "::1"
-    },
-    ") sont toujours contournées pour les requêtes HTTP propres à T3."
-  ],
+  "4b3928b86c8100f5": ["Hôtes séparés par des virgules qui contournent le proxy. Les adresses de bouclage (", { "t": "code", "i": 1, "c": "localhost" }, ",", " ", { "t": "code", "i": 2, "c": "127.0.0.1" }, ", ", { "t": "code", "i": 3, "c": "::1" }, ") sont toujours contournées pour les requêtes HTTP propres à T3."],
   "0cc7d77885082a31": "Filtre de commandes (ignorer l'injection du proxy)",
-  "9d6b22a04ff27cae": [
-    "Un motif glob par ligne. Les commandes lancées par T3 correspondant à un motif (comme",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "git commit *"
-    },
-    " ou",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "gh"
-    },
-    ") ignorent l'injection du proxy global et conservent leur environnement hôte."
-  ],
+  "9d6b22a04ff27cae": ["Un motif glob par ligne. Les commandes lancées par T3 correspondant à un motif (comme", " ", { "t": "code", "i": 1, "c": "git commit *" }, " ou", " ", { "t": "code", "i": 2, "c": "gh" }, ") ignorent l'injection du proxy global et conservent leur environnement hôte."],
   "7f1446099c61702c": "Modèle de traduction",
   "8af20025b8366c64": "Consigne de traduction",
-  "42fd49e12daa0d06": [
-    "Utilisez ",
-    ["selection"],
-    " pour le texte sélectionné et ",
-    ["language"],
-    " pour la langue cible. ",
-    ["sentence"],
-    " contient la phrase entière, sauf si vous l’avez déjà sélectionnée en entier."
-  ],
+  "42fd49e12daa0d06": ["Utilisez ", ["selection"], " pour le texte sélectionné et ", ["language"], " pour la langue cible. ", ["sentence"], " contient la phrase entière, sauf si vous l’avez déjà sélectionnée en entier."],
   "f920fac2e9c0047c": "Ce modèle sert uniquement à traduire le texte sélectionné.",
   "04a849aaa16dbd99": "Le modèle de génération de texte est utilisé tant que vous ne choisissez pas de fournisseur et de modèle ici.",
   "21b2bd2c19758c28": "Utiliser le modèle de génération de texte pour les traductions",
