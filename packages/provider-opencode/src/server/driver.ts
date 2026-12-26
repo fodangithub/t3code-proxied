@@ -1017,7 +1017,7 @@ export const OpenCodeDriver: ProviderDriver<
       listsWorkspaceModels: true,
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
-      onProxyChanged: () => Effect.andThen(serverOwner.retire, openCode2Server.retire),
+      onProxyChanged: () => Effect.andThen(serverOwner.retireCurrent, openCode2Server.retire),
       ...(enabled && isLocalOpenCodeServerUrl(serverUrl)
         ? {
             proxyBackend: {

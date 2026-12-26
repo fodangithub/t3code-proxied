@@ -94,8 +94,8 @@ For example, use `Translate this into {language} and preserve the formatting. {s
 
 ## Quote an assistant response
 
-- On **web and desktop**, bind [`chat.citeSelection`](keybindings.md) and use that shortcut on the selected text. The toolbar still shows **Cite** when the server lacks translation support or you don't have permission to run the model. Click the pencil on a quote chip to edit its comment or click the chip to jump back to the source.
-- **Mobile**: Long-press an assistant response or proposed plan, select text, and tap **Cite**. Tap a quote chip to edit its comment, remove it, or jump to the source.
+- On **web and desktop**, bind [`chat.citeSelection`](keybindings.md) and use that shortcut on selected text in an assistant message or an expanded proposed plan. In an HTML preview in the chat, select text and click **Cite**. The toolbar still shows **Cite** when the server lacks translation support or you don't have permission to run the model. Click the pencil on a quote chip to edit its comment or click the chip to jump back to the source.
+- **Mobile**: Long-press an assistant response or proposed plan, select text, and tap **Cite**. In an HTML preview in the chat, select text and tap the **Cite** button that appears. Tap a quote chip to edit its comment, remove it, or jump to the source.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).
 

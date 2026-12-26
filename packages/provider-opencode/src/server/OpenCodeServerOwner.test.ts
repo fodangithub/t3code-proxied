@@ -127,7 +127,7 @@ it.effect("a proxy change replaces a borrowed server without interrupting its wo
       .withServer((server) => Deferred.await(release).pipe(Effect.as(server.url)))
       .pipe(Effect.forkChild);
     yield* Deferred.await(started);
-    yield* owner.retire;
+    yield* owner.retireCurrent;
     const borrow = owner.withServer((server) => Effect.succeed(server.url));
     expect(yield* borrow).toBe("http://127.0.0.1:2");
     expect(yield* Ref.get(closes)).toBe(0);
@@ -135,9 +135,36 @@ it.effect("a proxy change replaces a borrowed server without interrupting its wo
     expect(yield* Fiber.join(old)).toBe("http://127.0.0.1:1");
     expect(yield* Ref.get(closes)).toBe(1);
     expect(yield* borrow).toBe("http://127.0.0.1:2");
-    yield* owner.retire;
+    yield* owner.retireCurrent;
     expect(yield* Ref.get(closes)).toBe(2);
   }).pipe(Effect.scoped),
+);
+
+it.effect("a retired server is not lent again and closes on its last release", () =>
+  Effect.gen(function* () {
+    const testRuntime = yield* makeRuntime;
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const owner = yield* OpenCodeServerOwner.make({
+          binaryPath: "opencode",
+          directory: "/project",
+        });
+        const borrowed = yield* owner
+          .withServer((server) => owner.retire(server).pipe(Effect.andThen(Effect.never)))
+          .pipe(Effect.forkChild({ startImmediately: true }));
+        yield* Deferred.await(testRuntime.started);
+
+        expect(yield* owner.withServer((server) => Effect.succeed(server.url))).toBe(
+          "http://127.0.0.1:2",
+        );
+        expect(yield* Ref.get(testRuntime.closes)).toBe(0);
+
+        yield* Fiber.interrupt(borrowed);
+        expect(yield* owner.isRunning).toBe(true);
+        expect(yield* Ref.get(testRuntime.closes)).toBe(1);
+      }),
+    ).pipe(Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, testRuntime.runtime));
+  }),
 );
 
 it.effect("retries a failed start and closes on owner scope shutdown", () =>

@@ -10,10 +10,19 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 
 const OPENCODE_SERVER_IDLE_TTL = "30 seconds";
 
-interface ServerLease {
-  readonly server: OpenCodeRuntime.OpenCodeServerProcess;
-  readonly scope: Scope.Closeable;
+interface OpenCodeServerOwnerState {
+  server: OpenCodeRuntime.OpenCodeServerProcess | null;
+  serverScope: Scope.Closeable | null;
+  /** Never lent again; its last borrower closes it. */
+  retired: OpenCodeRuntime.OpenCodeServerProcess | null;
+  /** Retired servers a new one took over from while they were still borrowed. */
+  readonly replaced: Map<
+    OpenCodeRuntime.OpenCodeServerProcess,
+    { readonly scope: Scope.Closeable; borrowers: number }
+  >;
   borrowers: number;
+  idleCloseFiber: Fiber.Fiber<void, never> | null;
+  closed: boolean;
 }
 
 export class OpenCodeServerOwner extends Context.Service<
@@ -24,9 +33,11 @@ export class OpenCodeServerOwner extends Context.Service<
     ) => Effect.Effect<A, E | OpenCodeRuntime.OpenCodeRuntimeError, R>;
     /** Stops a server no one is borrowing now instead of waiting out its idle TTL. */
     readonly closeIdle: Effect.Effect<void>;
-    /** New work needs a fresh server. Existing borrowers keep theirs until they release it. */
-    readonly retire: Effect.Effect<void>;
-    /** Whether a server is up, borrowed or in its idle TTL; never starts one. */
+    /** A proxy change requires a fresh server even if the current one is still borrowed. */
+    readonly retireCurrent: Effect.Effect<void>;
+    /** Lends this server to no one again and closes it on its last release, without the idle TTL. */
+    readonly retire: (server: OpenCodeRuntime.OpenCodeServerProcess) => Effect.Effect<void>;
+    /** Whether a borrow would reuse a server, borrowed or in its idle TTL; never starts one. */
     readonly isRunning: Effect.Effect<boolean>;
   }
 >()("@t3tools/provider-opencode/server/OpenCodeServerOwner") {}
@@ -43,31 +54,49 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
     Scope.close(scope, Exit.void),
   );
   const mutex = yield* Semaphore.make(1);
-  let current: ServerLease | undefined;
-  let idleCloseFiber: Fiber.Fiber<void, never> | undefined;
-  let closed = false;
+  const state: OpenCodeServerOwnerState = {
+    server: null,
+    serverScope: null,
+    retired: null,
+    replaced: new Map(),
+    borrowers: 0,
+    idleCloseFiber: null,
+    closed: false,
+  };
 
   const cancelIdleClose = Effect.fn("OpenCodeServerOwner.cancelIdleClose")(function* () {
-    const fiber = idleCloseFiber;
-    idleCloseFiber = undefined;
-    if (fiber !== undefined) {
+    const fiber = state.idleCloseFiber;
+    state.idleCloseFiber = null;
+    if (fiber !== null) {
       yield* Fiber.interrupt(fiber).pipe(Effect.ignore);
     }
   });
 
-  const closeServer = Effect.fn("OpenCodeServerOwner.closeServer")(function* (lease: ServerLease) {
-    if (current === lease) current = undefined;
-    yield* Scope.close(lease.scope, Exit.void);
+  const closeServer = Effect.fn("OpenCodeServerOwner.closeServer")(function* (
+    expected?: OpenCodeRuntime.OpenCodeServerProcess,
+  ) {
+    if (expected !== undefined && state.server !== expected) {
+      return;
+    }
+    const scope = state.serverScope;
+    state.server = null;
+    state.serverScope = null;
+    if (scope !== null) {
+      yield* Scope.close(scope, Exit.void).pipe(Effect.ignore);
+    }
   });
 
   const watchServerExit = Effect.fn("OpenCodeServerOwner.watchServerExit")(function* (
-    lease: ServerLease,
+    server: OpenCodeRuntime.OpenCodeServerProcess,
   ) {
-    yield* lease.server.exitCode;
+    yield* server.exitCode;
     yield* mutex.withPermit(
       Effect.gen(function* () {
-        if (current === lease) yield* cancelIdleClose();
-        yield* closeServer(lease);
+        if (state.server !== server) {
+          return;
+        }
+        yield* cancelIdleClose();
+        yield* closeServer(server);
       }),
     );
   });
@@ -75,19 +104,30 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
   const acquireServer = mutex.withPermit(
     Effect.gen(function* () {
       // A server started after the finalizer ran would outlive every scope that could close it.
-      if (closed) {
+      if (state.closed) {
         return yield* new OpenCodeRuntime.OpenCodeRuntimeError({
           operation: "startOpenCodeServerProcess",
           detail: "The OpenCode server owner has already shut down.",
         });
       }
       yield* cancelIdleClose();
-      if (current !== undefined) {
-        if (yield* current.server.isRunning) {
-          current.borrowers += 1;
-          return current;
+      if (state.server !== null) {
+        // Read before `retired`, which Force stop can set during this wait.
+        const running = yield* state.server.isRunning;
+        if (running && state.server !== state.retired) {
+          state.borrowers += 1;
+          return state.server;
         }
-        yield* closeServer(current);
+        if (running && state.serverScope !== null && state.borrowers > 0) {
+          state.replaced.set(state.server, {
+            scope: state.serverScope,
+            borrowers: state.borrowers,
+          });
+          state.server = null;
+          state.serverScope = null;
+        } else {
+          yield* closeServer(state.server);
+        }
       }
 
       const environment = Effect.isEffect(input.environment)
@@ -95,6 +135,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
         : input.environment;
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
+          // A child of the owner's scope, so a replaced server cannot outlive the owner.
           const serverScope = yield* Scope.fork(ownerScope);
           const started = yield* Effect.exit(
             restore(
@@ -116,30 +157,49 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
             return yield* Effect.failCause(started.cause);
           }
 
-          current = { server: started.value, scope: serverScope, borrowers: 1 };
-          yield* watchServerExit(current).pipe(Effect.forkIn(ownerScope));
-          return current;
+          const server = started.value;
+          state.server = server;
+          state.serverScope = serverScope;
+          state.borrowers = 1;
+          yield* watchServerExit(server).pipe(Effect.forkIn(ownerScope));
+          return server;
         }),
       );
     }),
   );
 
-  const releaseServer = (lease: ServerLease) =>
+  const releaseServer = (server: OpenCodeRuntime.OpenCodeServerProcess) =>
     mutex.withPermit(
       Effect.gen(function* () {
-        lease.borrowers -= 1;
-        if (lease.borrowers > 0) return;
-        if (lease !== current) return yield* closeServer(lease);
+        const replaced = state.replaced.get(server);
+        if (replaced !== undefined) {
+          replaced.borrowers -= 1;
+          if (replaced.borrowers === 0) {
+            state.replaced.delete(server);
+            yield* Scope.close(replaced.scope, Exit.void).pipe(Effect.ignore);
+          }
+          return;
+        }
+        if (state.server !== server) {
+          return;
+        }
+        state.borrowers = Math.max(0, state.borrowers - 1);
+        if (state.borrowers > 0) {
+          return;
+        }
         yield* cancelIdleClose();
-        idleCloseFiber = yield* Effect.sleep(OPENCODE_SERVER_IDLE_TTL).pipe(
+        if (state.retired === server) {
+          return yield* closeServer(server);
+        }
+        state.idleCloseFiber = yield* Effect.sleep(OPENCODE_SERVER_IDLE_TTL).pipe(
           Effect.andThen(
             mutex.withPermit(
               Effect.gen(function* () {
-                if (current !== lease || lease.borrowers > 0) {
+                if (state.server !== server || state.borrowers > 0) {
                   return;
                 }
-                idleCloseFiber = undefined;
-                yield* closeServer(lease);
+                state.idleCloseFiber = null;
+                yield* closeServer(server);
               }),
             ),
           ),
@@ -151,32 +211,41 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
   yield* Effect.addFinalizer(() =>
     mutex.withPermit(
       Effect.gen(function* () {
-        closed = true;
+        state.closed = true;
         yield* cancelIdleClose();
-        if (current !== undefined) yield* closeServer(current);
+        state.borrowers = 0;
+        yield* closeServer();
       }),
     ),
   );
 
-  const retire = (includeBorrowed: boolean) =>
+  const retireCurrent = (includeBorrowed: boolean) =>
     mutex.withPermit(
       Effect.gen(function* () {
-        if (current === undefined || (!includeBorrowed && current.borrowers > 0)) return;
+        if (state.borrowers > 0) {
+          if (includeBorrowed) state.retired = state.server;
+          return;
+        }
         yield* cancelIdleClose();
-        if (current.borrowers === 0) yield* closeServer(current);
-        else current = undefined;
+        yield* closeServer();
       }),
     );
 
   return OpenCodeServerOwner.of({
-    closeIdle: retire(false),
-    retire: retire(true),
-    isRunning: Effect.sync(() => current !== undefined),
+    closeIdle: retireCurrent(false),
+    retireCurrent: retireCurrent(true),
+    // Skips the mutex: the next borrow may already hold it, and must not get this server.
+    retire: Effect.fn("OpenCodeServerOwner.retire")((server) =>
+      Effect.sync(() => {
+        if (state.server === server) state.retired = server;
+      }),
+    ),
+    isRunning: Effect.sync(() => state.server !== null && state.server !== state.retired),
     withServer: Effect.fn("OpenCodeServerOwner.withServer")(function (use) {
       return Effect.uninterruptibleMask((restore) =>
         restore(acquireServer).pipe(
-          Effect.flatMap((lease) =>
-            restore(use(lease.server)).pipe(Effect.ensuring(releaseServer(lease))),
+          Effect.flatMap((server) =>
+            restore(use(server)).pipe(Effect.ensuring(releaseServer(server))),
           ),
         ),
       );
