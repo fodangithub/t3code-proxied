@@ -19,6 +19,7 @@ import { createPortal } from "react-dom";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import {
   captureAssistantTextSelection,
+  withCiteClick,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import { isEditableFocused } from "~/lib/editableFocus";
@@ -66,7 +67,7 @@ export function AssistantSelectionToolbar({
       Parameters<typeof resolveSelectionToolbarPosition>[0],
       "bounds" | "selection" | "anchorLeft" | "release"
     >;
-    sourceAnchor: AssistantCitationSourceAnchor;
+    sourceAnchor: AssistantCitationSourceAnchor & { range: Range };
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -86,20 +87,9 @@ export function AssistantSelectionToolbar({
   };
   const cite = (event?: MouseEvent<HTMLButtonElement>) => {
     if (!selection || selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) return;
-    let { sourceAnchor } = selection;
-    // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
-    if (
-      event &&
-      event.detail > 0 &&
-      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
-    ) {
-      const source = sourceAnchor.source.getBoundingClientRect();
-      sourceAnchor = {
-        ...sourceAnchor,
-        clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
-      };
-    }
-    if (!onCite?.(selection.citation, sourceAnchor)) return;
+    const { sourceAnchor } = selection;
+    const anchor = event ? withCiteClick(sourceAnchor, event) : sourceAnchor;
+    if (!onCite?.(selection.citation, anchor)) return;
     view.getSelection()?.removeAllRanges();
     dismiss();
   };

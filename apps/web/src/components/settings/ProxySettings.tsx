@@ -21,7 +21,7 @@ import { Textarea } from "../ui/textarea";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { useScopedSettings } from "./useScopedSettings";
 
 interface ProxyDraft {
@@ -95,10 +95,11 @@ function checkStatusPresentation(
 export function ProxySettings() {
   const gt = useGT();
   const setting = useSearchableSetting();
+  const subsection = useSettingsSubsection();
   const { environment, scope } = useSettingsScope();
   if (scope.kind !== "environment" || !environment) {
     return (
-      <SettingsSection title={gt`Proxy`} id="proxy">
+      <SettingsSection {...subsection("proxy")}>
         <div {...setting("global-proxy")}>
           <SettingsScopeNotice target="environment">
             {gt`Choose one environment to configure its global proxy settings.`}
@@ -114,6 +115,7 @@ function ProxySettingsForm() {
   const gt = useGT();
   const messages = useMessages();
   const setting = useSearchableSetting();
+  const subsection = useSettingsSubsection();
   const { environment } = useSettingsScope();
   const saved = useScopedSettings((settings) => settings.proxy);
   const [draft, setDraft] = useState<ProxyDraft>({});
@@ -179,7 +181,7 @@ function ProxySettingsForm() {
   };
 
   return (
-    <SettingsSection title={gt`Proxy`} id="proxy">
+    <SettingsSection {...subsection("proxy")}>
       {anyLocked && managedPolicy ? (
         <ManagedNotice>
           {gt`Some proxy settings are managed by ${{ organization: managedPolicy.organization }}.`}
