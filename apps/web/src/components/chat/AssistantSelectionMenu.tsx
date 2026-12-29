@@ -32,9 +32,6 @@ export function AssistantSelectionMenu({
       ref={ref}
       onBlur={onBlur}
       onKeyUp={onKeyUp}
-      data-assistant-cite-action={
-        !onCite || hiddenThread ? undefined : tooLong ? "disabled" : "enabled"
-      }
       role="toolbar"
       data-assistant-selection-menu=""
       tabIndex={-1}
@@ -52,15 +49,17 @@ export function AssistantSelectionMenu({
       {onTranslate ? (
         <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={onTranslate}>
           <LanguagesIcon aria-hidden="true" />
-          {tooLong ? gt`Shorten selection` : gt`Translate`}
+          {gt`Translate`}
         </Button>
-      ) : onCite ? (
+      ) : null}
+      {onCite ? (
         <Button
           ref={citeButtonRef}
           type="button"
           size="sm"
           variant="ghost"
           disabled={tooLong}
+          data-assistant-cite-action={hiddenThread ? undefined : tooLong ? "disabled" : "enabled"}
           aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
           onClick={onCite}
         >

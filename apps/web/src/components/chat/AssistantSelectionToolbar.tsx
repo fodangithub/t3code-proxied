@@ -70,6 +70,7 @@ export function AssistantSelectionToolbar({
     sourceAnchor: AssistantCitationSourceAnchor & { range: Range };
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const citeButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
@@ -81,26 +82,11 @@ export function AssistantSelectionToolbar({
   );
   const view = useOwnerWindow();
   const portalContainer = usePortalContainer();
-  const dismiss = () => {
-    actionsRef.current?.cancel();
-    setSelection(null);
-  };
-  const cite = (event?: MouseEvent<HTMLButtonElement>) => {
-    if (!selection || selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) return;
-    const { sourceAnchor } = selection;
-    const anchor = event ? withCiteClick(sourceAnchor, event) : sourceAnchor;
-    if (!onCite?.(selection.citation, anchor)) return;
-    view.getSelection()?.removeAllRanges();
-    dismiss();
-  };
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const toolbar = toolbarRef.current;
     if (!toolbar || event.isComposing || event.defaultPrevented) return;
-    if (
-      selection &&
-      onCite &&
-      selection.citation.text.length <= ASSISTANT_CITATION_MAX_TEXT_LENGTH
-    ) {
+    const citeButton = citeButtonRef.current;
+    if (citeButton && !citeButton.disabled) {
       const context = getShortcutContext?.(event.target) ?? {
         editableFocus: isEditableFocused(event.target),
       };
@@ -112,7 +98,7 @@ export function AssistantSelectionToolbar({
       ) {
         event.preventDefault();
         event.stopPropagation();
-        cite();
+        citeButton.click();
         return;
       }
     }
@@ -246,6 +232,17 @@ export function AssistantSelectionToolbar({
 
   if (!selection || hiddenThread) return null;
   const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
+  const dismiss = () => {
+    actionsRef.current?.cancel();
+    setSelection(null);
+  };
+  const cite = (event: MouseEvent<HTMLButtonElement>) => {
+    if (tooLong || !onCite?.(selection.citation, withCiteClick(selection.sourceAnchor, event)))
+      return false;
+    view.getSelection()?.removeAllRanges();
+    dismiss();
+    return true;
+  };
   const translateSelection = () => {
     if (tooLong || !translate) return;
     const context = usesContext ? selection.getSentenceContext() : undefined;
@@ -268,6 +265,7 @@ export function AssistantSelectionToolbar({
   return createPortal(
     <AssistantSelectionMenu
       ref={toolbarRef}
+      citeButtonRef={citeButtonRef}
       tooLong={tooLong}
       onCite={onCite && cite}
       onTranslate={onCite && translate ? translateSelection : undefined}
